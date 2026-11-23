@@ -298,15 +298,13 @@ function Register() {
           .update({
             has_registered: true,
             member_id: finalMemberId,
-            name: formData.fullName,
-            mobile: formData.mobile
+            name: formData.fullName
           })
           .eq('id', currentUser.id);
 
         if (updateError) {
           console.warn('User update warning:', updateError.message);
         }
-        await refreshProfile();
       }
 
       // Clean up legacy localStorage entries
@@ -323,11 +321,11 @@ function Register() {
 
   const sendAdminNotification = async (formData, effectiveMemberId, isUpdate = false) => {
     try {
+      const apiKey = import.meta.env.VITE_WEB3FORMS_KEY;
+      if (!apiKey) return;
+
       const payload = new FormData();
-      payload.append(
-        'access_key',
-        import.meta.env.VITE_WEB3FORMS_KEY
-      );
+      payload.append('access_key', apiKey);
       payload.append(
         'subject',
         isUpdate
@@ -355,22 +353,31 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 வாரிசுதாரர் / Nominee      : ${formData.nomineeName || '-'}
 பரிந்துரை / Referrer        : ${formData.referral || '-'}
 இணைந்த தேதி / Joined       : ${joiningDate}
-பதிவு நேரம் / Registered   : ${new Date().toLocaleString('en-IN', {
-        timeZone: 'Asia/Kolkata'
-      })
-        }
+பதிவு நேரம் / Registered   : ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     `);
 
-      const res = await fetch(
-        'https://api.web3forms.com/submit',
-        { method: 'POST', body: payload }
-      );
-      const result = await res.json();
-      console.log('Email sent:', result);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        body: payload,
+        signal: controller.signal
+      })
+      .then(async (res) => {
+        clearTimeout(timeoutId);
+        try {
+          const result = await res.json();
+          console.log('Email sent:', result);
+        } catch {}
+      })
+      .catch((e) => {
+        clearTimeout(timeoutId);
+        console.warn('Email notify non-blocking notice:', e.message);
+      });
     } catch (err) {
-      console.error('Email error:', err);
+      console.warn('Email notify non-blocking notice:', err);
     }
   };
 
@@ -450,14 +457,17 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
       return;
     }
 
-    // Show local preview immediately (UX)
+    // Read and compress immediately to prevent gigantic base64 payloads
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
+      const rawBase64 = event.target.result;
+      const compressedPreview = await compressMemberPhoto(rawBase64);
       setForm(prev => ({
         ...prev,
-        photoPreview: event.target.result, // for immediate display
-        profilePhoto: file,                // for validation
-        photoFile: file                    // actual file for upload
+        photoPreview: compressedPreview, // fast lightweight preview
+        profilePhoto: file,              // for validation
+        photoFile: file,                 // actual file for upload
+        photo_base64: compressedPreview  // small safe fallback (never 15MB)
       }));
       if (errors.profilePhoto) {
         setErrors(prev => {
@@ -477,30 +487,16 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
       // Compress to JPEG (max 800px, 75% quality) before uploading
       const compressed = await compressImageFile(file);
 
-      // 1. Primary: Cloudinary (25GB Free, Fast CDN, Zero Bandwidth Limit)
+      // Primary: Cloudinary (Fast CDN, Zero Bandwidth Limit)
       const cloudinaryUrl = await uploadToCloudinary(compressed, currentMemberId);
       if (cloudinaryUrl) {
         console.log('Photo uploaded to Cloudinary:', cloudinaryUrl);
         return cloudinaryUrl;
       }
-
-      // 2. Fallback: Supabase Storage if needed
-      const path = `members/${currentMemberId}`;
-      const { data, error } = await supabase.storage
-        .from('member-photos')
-        .upload(path, compressed, {
-          contentType: 'image/jpeg',
-          upsert: true
-        });
-      if (error) throw error;
-      const { data: urlData } = supabase.storage
-        .from('member-photos')
-        .getPublicUrl(data.path);
-      return `${urlData.publicUrl}?t=${Date.now()}`;
     } catch (err) {
-      console.error('Storage upload failed:', err);
-      return null;
+      console.warn('Photo upload warning:', err);
     }
+    return null;
   };
 
   // When district changes, update form AND auto-generate a preview member ID
@@ -526,11 +522,21 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 
   const handleChange = (field) => (event) => {
     const value = event.target.value;
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      // Auto-sync pledgeName with fullName if user hasn't explicitly customized pledgeName
+      if (field === 'fullName') {
+        if (!prev.pledgeName || prev.pledgeName === prev.fullName) {
+          next.pledgeName = value;
+        }
+      }
+      return next;
+    });
     if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev };
         delete next[field];
+        if (field === 'fullName') delete next.pledgeName;
         return next;
       });
     }
@@ -538,23 +544,25 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 
   const validate = () => {
     const nextErrors = {};
-    if (!form.fullName.trim()) nextErrors.fullName = 'இந்த தகவல் அவசியம்';
+    if (!form.fullName?.trim()) nextErrors.fullName = 'இந்த தகவல் அவசியம் / Full Name required';
     if (!form.posting?.trim()) nextErrors.posting = 'பதவி அவசியம் / Posting required';
-    if (!form.address.trim()) nextErrors.address = 'இந்த தகவல் அவசியம்';
-    if (!form.companyAddress.trim()) nextErrors.companyAddress = 'இந்த தகவல் அவசியம்';
-    if (!form.bloodGroup) nextErrors.bloodGroup = 'இந்த தகவல் அவசியம்';
-    if (!form.dob) nextErrors.dob = 'இந்த தகவல் அவசியம்';
-    if (!form.aadhaar.match(/^\d{12}$/)) nextErrors.aadhaar = 'சரியான ஆதார் எண் உள்ளிடுக';
-    if (!form.mobile.match(/^\d{10}$/)) nextErrors.mobile = 'சரியான செல் நம்பர் உள்ளிடுக';
-    if (!form.nomineeName.trim()) nextErrors.nomineeName = 'இந்த தகவல் அவசியம்';
-    if (form.nomineeMobile && !form.nomineeMobile.match(/^\d{10}$/)) nextErrors.nomineeMobile = 'சரியான செல் நம்பர் உள்ளிடுக';
-    if (!form.pledgeName.trim()) nextErrors.pledgeName = 'இந்த தகவல் அவசியம்';
-    if (!form.pledgeDistrict || form.pledgeDistrict === '') nextErrors.pledgeDistrict = 'மாவட்டம் தேர்வு செய்க';
-    if (!form.pledgeBranch.trim()) nextErrors.pledgeBranch = 'இந்த தகவல் அவசியம்';
+    if (!form.address?.trim()) nextErrors.address = 'இந்த தகவல் அவசியம் / Address required';
+    if (!form.companyAddress?.trim()) nextErrors.companyAddress = 'இந்த தகவல் அவசியம் / Company address required';
+    if (!form.bloodGroup) nextErrors.bloodGroup = 'இந்த தகவல் அவசியம் / Blood group required';
+    if (!form.dob) nextErrors.dob = 'இந்த தகவல் அவசியம் / DOB required';
+    if (!form.aadhaar?.match(/^\d{12}$/)) nextErrors.aadhaar = 'சரியான 12 இலக்க ஆதார் எண் உள்ளிடுக / 12-digit Aadhaar';
+    if (!form.mobile?.match(/^\d{10}$/)) nextErrors.mobile = 'சரியான 10 இலக்க செல் நம்பர் உள்ளிடுக / 10-digit Mobile';
+    if (!form.nomineeName?.trim()) nextErrors.nomineeName = 'இந்த தகவல் அவசியம் / Nominee name required';
+    if (form.nomineeMobile && !form.nomineeMobile.match(/^\d{10}$/)) nextErrors.nomineeMobile = 'சரியான செல் நம்பர் உள்ளிடுக / Valid Mobile';
+    
+    const effectivePledgeName = form.pledgeName?.trim() || form.fullName?.trim();
+    if (!effectivePledgeName) nextErrors.pledgeName = 'இந்த தகவல் அவசியம் / Name required';
+    if (!form.pledgeDistrict || form.pledgeDistrict === '') nextErrors.pledgeDistrict = 'மாவட்டம் தேர்வு செய்க / Select district';
+    if (!form.pledgeBranch?.trim()) nextErrors.pledgeBranch = 'இந்த தகவல் அவசியம் / Branch required';
 
     // Photo validation: allow existing photo or new upload
     if (!form.profilePhoto && !form.photoPreview && !form.photo_url) {
-      nextErrors.profilePhoto = 'படத்தை பதிவேற்றவும்';
+      nextErrors.profilePhoto = 'படத்தை பதிவேற்றவும் / Photo required';
     } else if (form.profilePhoto) {
       if (!form.profilePhoto.type?.startsWith('image/')) {
         nextErrors.profilePhoto = 'படத்தை பதிவேற்றவும் (Image only)';
@@ -595,38 +603,60 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
       event.stopPropagation();
     }
     if (isSubmitting) return;
+
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors);
+      // Auto-scroll to first error element smoothly
+      const firstField = Object.keys(nextErrors)[0];
+      const errorEl = document.querySelector(`[data-field="${firstField}"]`) ||
+                      document.querySelector(`input[name="${firstField}"]`) ||
+                      document.getElementById(`field-${firstField}`);
+      if (errorEl) {
+        errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (errorEl.focus) errorEl.focus();
+      } else {
+        window.scrollTo({ top: 350, behavior: 'smooth' });
+      }
+      alert('விடுபட்ட அல்லது தவறான தகவல்களை சரிசெய்யவும் / Please fill all required fields correctly.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const nextErrors = validate();
-      if (Object.keys(nextErrors).length) {
-        setErrors(nextErrors);
-        return;
-      }
+      const effectivePledgeName = form.pledgeName?.trim() || form.fullName?.trim();
+      const preparedForm = {
+        ...form,
+        pledgeName: effectivePledgeName
+      };
 
       const isUpdate = !!existingMember;
-      const targetMemberId = existingMember ? existingMember.member_id : await generateMemberId(form.pledgeDistrict);
+      const targetMemberId = existingMember ? existingMember.member_id : await generateMemberId(preparedForm.pledgeDistrict);
 
       // Check duplicates in parallel excluding own record
-      await checkDuplicate(form.mobile, form.aadhaar, existingMember?.member_id);
+      await checkDuplicate(preparedForm.mobile, preparedForm.aadhaar, existingMember?.member_id);
 
       // Upload photo to Storage if a new file was chosen
-      let photoUrl = form.photo_url || null;
-      if (form.photoFile) {
-        const uploaded = await uploadPhotoToStorage(form.photoFile, targetMemberId);
+      let photoUrl = preparedForm.photo_url || null;
+      if (preparedForm.photoFile) {
+        const uploaded = await uploadPhotoToStorage(preparedForm.photoFile, targetMemberId);
         if (uploaded) photoUrl = uploaded;
       }
 
+      // Safe, compact fallback base64 (never 15MB)
+      const safePhotoBase64 = photoUrl ? null : (preparedForm.photo_base64 || preparedForm.photoPreview || null);
+
       const memberData = {
-        ...form,
+        ...preparedForm,
         joiningDate,
         memberId: targetMemberId,
         photo_url: photoUrl,
-        photo_base64: photoUrl ? null : (form.photoPreview || null)
+        photo_base64: safePhotoBase64
       };
 
       // Save to Supabase (update if existing member, insert if new)
-      const saveResult = await saveToSupabase(form, targetMemberId, photoUrl, isUpdate);
+      const saveResult = await saveToSupabase(preparedForm, targetMemberId, photoUrl, isUpdate);
       console.log('Save result:', saveResult);
 
       if (saveResult?.success) {
@@ -634,7 +664,12 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
         memberData.memberId = assignedId;
 
         // Fire admin email in background (non-blocking)
-        sendAdminNotification(form, assignedId, isUpdate).catch(e => console.warn('Email notify error:', e));
+        sendAdminNotification(preparedForm, assignedId, isUpdate).catch(e => console.warn('Email notify error:', e));
+
+        // Background profile refresh (non-blocking)
+        if (refreshProfile) {
+          refreshProfile().catch(() => {});
+        }
 
         // Show pending confirmation screen immediately
         setErrors({});

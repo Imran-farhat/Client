@@ -3,6 +3,7 @@ import { supabase } from '../supabase/client';
 
 /**
  * Upload an image (File, Blob, or base64 data URL) directly to Cloudinary using unsigned upload preset.
+ * Includes timeout controller and fallback retry so uploads never hang indefinitely.
  * @param {File|Blob|string} file - The file or base64 string to upload
  * @param {string} [memberId] - Optional identifier to use as public_id in Cloudinary
  * @returns {Promise<string|null>} - Returns the secure HTTPS Cloudinary URL or null on failure
@@ -10,40 +11,57 @@ import { supabase } from '../supabase/client';
 export const uploadToCloudinary = async (file, memberId = null) => {
   if (!file) return null;
 
-  try {
+  const attemptUpload = async (withPublicId = true) => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
     formData.append('folder', 'members');
 
-    if (memberId) {
+    if (withPublicId && memberId) {
       // Clean memberId to be safe for Cloudinary public_id
       const safeId = String(memberId).replace(/[^a-zA-Z0-9_-]/g, '_');
-      // If the ID doesn't already end with a unique timestamp, append one.
-      // This prevents Cloudinary unsigned presets from returning existing: true (which ignores new uploads)
       const hasTimestamp = /_\d{10,}$/.test(safeId);
       const uniquePublicId = hasTimestamp ? safeId : `${safeId}_${Date.now()}`;
       formData.append('public_id', uniquePublicId);
     }
 
-    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
-      {
-        method: 'POST',
-        body: formData,
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12-second timeout guard
+
+    try {
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+        {
+          method: 'POST',
+          body: formData,
+          signal: controller.signal,
+        }
+      );
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || `Cloudinary upload error: ${response.statusText}`);
       }
-    );
 
-    if (!response.ok) {
-      const errJson = await response.json().catch(() => ({}));
-      throw new Error(errJson.error?.message || `Cloudinary upload error: ${response.statusText}`);
+      const data = await response.json();
+      return data.secure_url || null;
+    } catch (err) {
+      clearTimeout(timeoutId);
+      throw err;
     }
+  };
 
-    const data = await response.json();
-    return data.secure_url;
+  try {
+    return await attemptUpload(true);
   } catch (err) {
-    console.error('Cloudinary upload failed:', err);
-    return null;
+    console.warn('Initial Cloudinary upload attempt failed, retrying without public_id...', err.message);
+    try {
+      return await attemptUpload(false);
+    } catch (retryErr) {
+      console.error('Cloudinary upload failed on retry:', retryErr);
+      return null;
+    }
   }
 };
 

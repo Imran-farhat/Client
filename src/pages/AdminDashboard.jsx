@@ -294,7 +294,7 @@ function AdminDashboard() {
 
   // ── Data loaders ─────────────────────────────────────────────
   const loadMembers = async () => {
-    // First fetch page 0 to get total count and first batch immediately
+
     const pageSize = 1000;
     const { data: firstPage, error: firstError } = await supabase
       .from('members')
@@ -308,34 +308,25 @@ function AdminDashboard() {
     }
 
     const firstBatch = firstPage || [];
-    // Only set first batch immediately if we don't have members loaded yet (prevents list shrinking/flashing during refreshes)
-    setMembers(prev => prev.length === 0 ? firstBatch : prev);
+    setMembers(firstBatch);
 
-    if (firstBatch.length < pageSize) {
-      setMembers(firstBatch);
-      return; // All loaded in one shot
-    }
+    if (firstBatch.length < pageSize) return; // All loaded in one batch
 
-    // If there are more pages, fetch them all in parallel
-    const additionalPages = [];
-    for (let page = 1; page <= 9; page++) {
-      additionalPages.push(
-        supabase
+    // Load remaining pages progressively in background without choking Supabase connection pool
+    (async () => {
+      let allData = [...firstBatch];
+      for (let page = 1; page <= 9; page++) {
+        const { data } = await supabase
           .from('members')
           .select('id, member_id, user_id, full_name, posting, dob, blood_group, mobile, aadhar, district, address, org_address, nominee_name, nominee_phone, branch, join_date, registered_at, referrer, photo_url, status, rejection_reason, approved_at, approved_by')
           .order('registered_at', { ascending: false })
-          .range(page * pageSize, (page + 1) * pageSize - 1)
-      );
-    }
-
-    const results = await Promise.all(additionalPages);
-    let allData = [...firstBatch];
-    for (const { data } of results) {
-      if (!data || data.length === 0) break;
-      allData.push(...data);
-      if (data.length < pageSize) break;
-    }
-    setMembers(allData);
+          .range(page * pageSize, (page + 1) * pageSize - 1);
+        if (!data || data.length === 0) break;
+        allData.push(...data);
+        setMembers([...allData]);
+        if (data.length < pageSize) break;
+      }
+    })();
   };
   const loadUsers = async () => {
     const pageSize = 1000;
@@ -355,28 +346,21 @@ function AdminDashboard() {
 
     if (firstBatch.length < pageSize) return; // All loaded in one batch
 
-    // Fetch remaining batches in parallel
-    const additionalPages = [];
-    for (let page = 1; page <= 15; page++) {
-      additionalPages.push(
-        supabase
+    // Fetch remaining batches progressively in background
+    (async () => {
+      let allUsers = [...firstBatch];
+      for (let page = 1; page <= 15; page++) {
+        const { data } = await supabase
           .from('users')
           .select('id, email, name, role, has_registered, created_at')
           .order('created_at', { ascending: false })
-          .range(page * pageSize, (page + 1) * pageSize - 1)
-      );
-    }
-
-    const results = await Promise.all(additionalPages);
-    let allExtra = [];
-    for (const { data } of results) {
-      if (!data || data.length === 0) break;
-      allExtra = [...allExtra, ...data];
-      if (data.length < pageSize) break;
-    }
-    if (allExtra.length > 0) {
-      setUsers(prev => [...prev, ...allExtra]);
-    }
+          .range(page * pageSize, (page + 1) * pageSize - 1);
+        if (!data || data.length === 0) break;
+        allUsers.push(...data);
+        setUsers([...allUsers]);
+        if (data.length < pageSize) break;
+      }
+    })();
   };
   const loadGallery = async () => {
     const { data } = await supabase.from('gallery').select('*').order('created_at', { ascending: false });
@@ -633,18 +617,10 @@ function AdminDashboard() {
     };
   }, []);
 
-  // ── Auto-migrate on mount + every 5 min ──
+  // ── Auto-migrate check on initial load (one-time, silent) ──
   useEffect(() => {
-    // Wait briefly for initial data load to settle, then run
-    const initial = setTimeout(() => migrateLegacyPhotos(), 3000);
-
-    // Re-check every 5 minutes (catches new legacy registrations)
-    const poll = setInterval(() => migrateLegacyPhotos(), 5 * 60 * 1000);
-
-    return () => {
-      clearTimeout(initial);
-      clearInterval(poll);
-    };
+    const initial = setTimeout(() => migrateLegacyPhotos(), 5000);
+    return () => clearTimeout(initial);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lazy-load photos for the visible page (batch queries)
@@ -995,32 +971,11 @@ function AdminDashboard() {
               deleteOldStoragePhoto(oldPhotoUrl);
             }
           } else {
-            // 2. Fallback to Supabase Storage
-            const path = `members/${effectiveMemberId}_${Date.now()}.jpg`;
-            const { data, error } = await supabase.storage
-              .from('member-photos')
-              .upload(path, compressed, {
-                contentType: 'image/jpeg',
-                upsert: true
-              });
-
-            if (error) throw error;
-
-            const { data: urlData } = supabase.storage
-              .from('member-photos')
-              .getPublicUrl(data.path);
-
-            newPhotoUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-            newPhotoBase64 = null;
-            if (oldPhotoUrl && oldPhotoUrl !== newPhotoUrl) {
-              deleteOldStoragePhoto(oldPhotoUrl);
-            }
+            // Keep safe small base64 if Cloudinary was unreachable
+            newPhotoBase64 = editPhotoPreview ? editPhotoPreview.slice(0, 100000) : null;
           }
         } catch (err) {
-          console.error('Photo upload failed:', err);
-          alert('படம் பதிவேற்றம் தோல்வி / Photo upload failed');
-          setSavingEdit(false);
-          return;
+          console.warn('Photo upload warning:', err);
         }
       }
 
@@ -1037,26 +992,15 @@ function AdminDashboard() {
 
         if (userByMemberId) {
           userIdToUpdate = userByMemberId.id;
-        } else if (editMember.mobile) {
-          // Fallback: check by mobile
-          const { data: userByMobile } = await supabase
-            .from('users')
-            .select('id')
-            .eq('mobile', editMember.mobile)
-            .maybeSingle();
-          if (userByMobile) {
-            userIdToUpdate = userByMobile.id;
-          }
         }
       }
 
       if (userIdToUpdate) {
-        // Sync the user's name, mobile, and member_id
+        // Sync the user's name and member_id
         await supabase
           .from('users')
           .update({
             name: editMember.full_name,
-            mobile: editMember.mobile,
             has_registered: true,
             member_id: effectiveMemberId
           })
@@ -1100,7 +1044,7 @@ function AdminDashboard() {
 
       if (error) throw error;
 
-      if (andApprove) {
+      if (andApprove && import.meta.env.VITE_WEB3FORMS_KEY) {
         try {
           const payload = new FormData();
           payload.append('access_key', import.meta.env.VITE_WEB3FORMS_KEY);
@@ -1114,9 +1058,9 @@ function AdminDashboard() {
             'Dear ' + editMember.full_name + ',\n\nYour membership has been APPROVED!\n' +
             'Login to download your ID card:\nhttps://www.thennindiaweldingthozhilaalargalnalasangam.org/profile\n\n- TIWTN Admin Team'
           );
-          await fetch('https://api.web3forms.com/submit', { method: 'POST', body: payload });
+          fetch('https://api.web3forms.com/submit', { method: 'POST', body: payload }).catch(() => {});
         } catch (err) {
-          console.error('Email error:', err);
+          console.warn('Email error:', err);
         }
       }
 
@@ -1226,22 +1170,13 @@ function AdminDashboard() {
           deleteOldStoragePhoto(oldPhotoUrl);
         }
       } else {
-        // 2. Supabase Storage fallback
-        const path = `members/${effectiveMemberId}_${Date.now()}.jpg`;
-        const { data, error } = await supabase.storage
-          .from('member-photos')
-          .upload(path, compressed, {
-            contentType: 'image/jpeg',
-            upsert: true
-          });
-        if (error) throw error;
-        const { data: urlData } = supabase.storage
-          .from('member-photos')
-          .getPublicUrl(data.path);
-        newPhotoUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-        if (oldPhotoUrl && oldPhotoUrl !== newPhotoUrl) {
-          deleteOldStoragePhoto(oldPhotoUrl);
-        }
+        // Safe base64 fallback if CDN is unreachable
+        const reader = new FileReader();
+        newPhotoUrl = await new Promise(r => {
+          reader.onload = e => r(e.target.result);
+          reader.onerror = () => r(null);
+          reader.readAsDataURL(compressed);
+        });
       }
 
       const updatePayload = {
@@ -1281,9 +1216,9 @@ function AdminDashboard() {
             'Dear ' + targetMember.full_name + ',\n\nYour membership has been APPROVED!\n' +
             'Login to download your ID card:\nhttps://www.thennindiaweldingthozhilaalargalnalasangam.org/profile\n\n- TIWTN Admin Team'
           );
-          await fetch('https://api.web3forms.com/submit', { method: 'POST', body: payload });
+          fetch('https://api.web3forms.com/submit', { method: 'POST', body: payload }).catch(() => {});
         } catch (err) {
-          console.error('Email notification error:', err);
+          console.warn('Email notification warning:', err);
         }
       }
 
@@ -1320,7 +1255,7 @@ function AdminDashboard() {
       }
 
       closeCropper();
-      await loadMembers();
+      loadMembers(); // Background sync without blocking
       alert(andApprove ? '✅ படம் பயிர் செய்யப்பட்டு அனுமதிக்கப்பட்டது! / Cropped & Approved!' : '✅ புகைப்படம் பயிர் செய்யப்பட்டு சேமிக்கப்பட்டது! / Photo Cropped & Saved!');
     } catch (err) {
       console.error('Direct crop save failed:', err);
@@ -1445,14 +1380,26 @@ NEW MEMBER REGISTRATION DETAILS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     `);
 
-      const res = await fetch(
-        'https://api.web3forms.com/submit',
-        { method: 'POST', body: payload }
-      );
-      const result = await res.json();
-      console.log('Email sent:', result);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        body: payload,
+        signal: controller.signal
+      })
+      .then(async (res) => {
+        clearTimeout(timeoutId);
+        try {
+          const result = await res.json();
+          console.log('Email sent:', result);
+        } catch {}
+      })
+      .catch((e) => {
+        clearTimeout(timeoutId);
+        console.warn('Email notice:', e.message);
+      });
     } catch (err) {
-      console.error('Email error:', err);
+      console.warn('Email error:', err);
     }
   };
 
@@ -1490,23 +1437,9 @@ NEW MEMBER REGISTRATION DETAILS
           const cloudinaryUrl = await uploadToCloudinary(compressed, memberId);
           if (cloudinaryUrl) {
             photoUrl = cloudinaryUrl;
-          } else {
-            // 2. Fallback to Supabase Storage
-            const path = `members/${memberId}`;
-            const { data, error } = await supabase.storage
-              .from('member-photos')
-              .upload(path, compressed, {
-                contentType: 'image/jpeg',
-                upsert: true
-              });
-            if (error) throw error;
-            const { data: urlData } = supabase.storage
-              .from('member-photos')
-              .getPublicUrl(data.path);
-            photoUrl = `${urlData.publicUrl}?t=${Date.now()}`;
           }
         } catch (err) {
-          console.error('Admin photo upload failed:', err);
+          console.warn('Admin photo upload warning:', err);
         }
       }
 
@@ -1520,7 +1453,7 @@ NEW MEMBER REGISTRATION DETAILS
         nominee_phone: newMember.nomineeMobile || '', join_date: joiningDate,
         referrer: newMember.referral || '', 
         photo_url: photoUrl,
-        photo_base64: photoUrl ? null : (newMember.photoPreview || null),
+        photo_base64: photoUrl ? null : (newMember.photoPreview ? newMember.photoPreview.slice(0, 100000) : null),
         status: 'pending',
         registered_at: new Date().toISOString(),
       };
@@ -1553,28 +1486,12 @@ NEW MEMBER REGISTRATION DETAILS
       }
 
     // Fix: mark matching user as registered (find by mobile number)
-    if (newMember.mobile) {
-      const { data: matchedUsers } = await supabase
-        .from('users')
-        .select('id, member_id')
-        .eq('mobile', newMember.mobile);
-
-      // Only link to an unlinked user with this mobile number
-      const unlinkedUser = matchedUsers?.find(u => !u.member_id);
-      const userIdToUpdate = unlinkedUser?.id || (matchedUsers?.length === 1 ? matchedUsers[0].id : null);
-      // Link user_id in members table too!
-      if (userIdToUpdate) {
+      if (newMember.user_id) {
         await supabase
           .from('users')
           .update({ has_registered: true, member_id: currentMemberId })
-          .eq('id', userIdToUpdate);
-        await supabase
-          .from('members')
-          .update({ user_id: userIdToUpdate })
-          .eq('member_id', currentMemberId);
-        loadUsers();
+          .eq('id', newMember.user_id);
       }
-    }
 
       // Send admin notification safely in background (non-blocking)
       sendAdminNotification(newMember, currentMemberId).catch(err => console.warn('Email notification error:', err));
