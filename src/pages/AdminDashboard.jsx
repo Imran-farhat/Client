@@ -292,9 +292,37 @@ function AdminDashboard() {
 
   const { logout, userProfile } = useAuth();
 
+  const [dbCounts, setDbCounts] = useState({
+    totalMembers: 0,
+    approved: 0,
+    pending: 0,
+    rejected: 0,
+    users: 0,
+  });
+
+  const loadExactCounts = async () => {
+    try {
+      const [tRes, aRes, pRes, rRes, uRes] = await Promise.all([
+        supabase.from('members').select('*', { count: 'exact', head: true }),
+        supabase.from('members').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
+        supabase.from('members').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('members').select('*', { count: 'exact', head: true }).eq('status', 'rejected'),
+        supabase.from('users').select('*', { count: 'exact', head: true }),
+      ]);
+      setDbCounts({
+        totalMembers: tRes.count ?? 0,
+        approved: aRes.count ?? 0,
+        pending: pRes.count ?? 0,
+        rejected: rRes.count ?? 0,
+        users: uRes.count ?? 0,
+      });
+    } catch (err) {
+      console.warn('Error loading exact counts:', err);
+    }
+  };
+
   // ── Data loaders ─────────────────────────────────────────────
   const loadMembers = async () => {
-
     const pageSize = 1000;
     const { data: firstPage, error: firstError } = await supabase
       .from('members')
@@ -315,16 +343,18 @@ function AdminDashboard() {
     // Load remaining pages progressively in background without choking Supabase connection pool
     (async () => {
       let allData = [...firstBatch];
-      for (let page = 1; page <= 9; page++) {
-        const { data } = await supabase
+      let page = 1;
+      while (true) {
+        const { data, error } = await supabase
           .from('members')
           .select('id, member_id, user_id, full_name, posting, dob, blood_group, mobile, aadhar, district, address, org_address, nominee_name, nominee_phone, branch, join_date, registered_at, referrer, photo_url, status, rejection_reason, approved_at, approved_by')
           .order('registered_at', { ascending: false })
           .range(page * pageSize, (page + 1) * pageSize - 1);
-        if (!data || data.length === 0) break;
+        if (error || !data || data.length === 0) break;
         allData.push(...data);
         setMembers([...allData]);
         if (data.length < pageSize) break;
+        page++;
       }
     })();
   };
@@ -349,16 +379,18 @@ function AdminDashboard() {
     // Fetch remaining batches progressively in background
     (async () => {
       let allUsers = [...firstBatch];
-      for (let page = 1; page <= 15; page++) {
-        const { data } = await supabase
+      let page = 1;
+      while (true) {
+        const { data, error } = await supabase
           .from('users')
           .select('id, email, name, role, has_registered, created_at')
           .order('created_at', { ascending: false })
           .range(page * pageSize, (page + 1) * pageSize - 1);
-        if (!data || data.length === 0) break;
+        if (error || !data || data.length === 0) break;
         allUsers.push(...data);
         setUsers([...allUsers]);
         if (data.length < pageSize) break;
+        page++;
       }
     })();
   };
@@ -596,13 +628,14 @@ function AdminDashboard() {
   };
 
   useEffect(() => {
-    // Fetch members and users in parallel, gallery separately — all non-blocking
-    Promise.all([loadMembers(), loadUsers()]);
+    // Fetch exact counts, members and users in parallel, gallery separately — all non-blocking
+    Promise.all([loadExactCounts(), loadMembers(), loadUsers()]);
     loadGallery();
     
     const handleRealtimeChange = () => {
       if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
       realtimeTimerRef.current = setTimeout(() => {
+        loadExactCounts();
         loadMembers();
       }, 500);
     };
@@ -693,9 +726,28 @@ function AdminDashboard() {
   }, [activeTab, members.length]);
 
   // ── Derived ─────────────────────────────────────────────────
-  const pendingCount = useMemo(() => members.filter(m => m.status === 'pending').length, [members]);
-  const rejectedCount = useMemo(() => members.filter(m => m.status === 'rejected').length, [members]);
-  const approvedCount = useMemo(() => members.filter(m => m.status === 'approved').length, [members]);
+  const pendingCount = useMemo(() => {
+    const fromList = members.filter(m => m.status === 'pending').length;
+    return Math.max(fromList, dbCounts.pending);
+  }, [members, dbCounts.pending]);
+
+  const rejectedCount = useMemo(() => {
+    const fromList = members.filter(m => m.status === 'rejected').length;
+    return Math.max(fromList, dbCounts.rejected);
+  }, [members, dbCounts.rejected]);
+
+  const approvedCount = useMemo(() => {
+    const fromList = members.filter(m => m.status === 'approved').length;
+    return Math.max(fromList, dbCounts.approved);
+  }, [members, dbCounts.approved]);
+
+  const totalMembersCount = useMemo(() => {
+    return Math.max(members.length, dbCounts.totalMembers);
+  }, [members.length, dbCounts.totalMembers]);
+
+  const totalUsersCount = useMemo(() => {
+    return Math.max(users.length, dbCounts.users);
+  }, [users.length, dbCounts.users]);
 
   const rejectedMembers = useMemo(() => {
     return members.filter(m => m.status === 'rejected');
@@ -800,6 +852,13 @@ function AdminDashboard() {
     const memberToDelete = members.find(m => m.member_id === memberId);
     setMembers(prev => prev.filter(m => m.member_id !== memberId));
     setSelectedMember(null);
+    setDbCounts(prev => ({
+      ...prev,
+      totalMembers: Math.max(0, prev.totalMembers - 1),
+      approved: memberToDelete?.status === 'approved' ? Math.max(0, prev.approved - 1) : prev.approved,
+      rejected: memberToDelete?.status === 'rejected' ? Math.max(0, prev.rejected - 1) : prev.rejected,
+      pending: memberToDelete?.status === 'pending' ? Math.max(0, prev.pending - 1) : prev.pending,
+    }));
     try {
       if (memberToDelete?.photo_url) {
         deleteOldStoragePhoto(memberToDelete.photo_url);
@@ -821,6 +880,12 @@ function AdminDashboard() {
       approved_at: new Date().toISOString(),
       approved_by: userProfile?.name || 'Admin'
     } : m));
+
+    setDbCounts(prev => ({
+      ...prev,
+      approved: prev.approved + 1,
+      pending: Math.max(0, prev.pending - 1)
+    }));
 
     if (selectedMember && (selectedMember.member_id === member.member_id || (member.id && selectedMember.id === member.id))) {
       setSelectedMember(prev => ({
@@ -882,6 +947,12 @@ function AdminDashboard() {
       status: 'rejected',
       rejection_reason: cleanReason
     } : m));
+
+    setDbCounts(prev => ({
+      ...prev,
+      rejected: prev.rejected + 1,
+      pending: Math.max(0, prev.pending - 1)
+    }));
 
     if (selectedMember && (selectedMember.member_id === member.member_id || (member.id && selectedMember.id === member.id))) {
       setSelectedMember(prev => ({
@@ -1914,7 +1985,7 @@ NEW MEMBER REGISTRATION DETAILS
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition shadow-xs">
                     <span>📥</span> CSV
                   </button>
-                  <button onClick={() => { loadMembers(); loadUsers(); }}
+                  <button onClick={() => { loadExactCounts(); loadMembers(); loadUsers(); }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition shadow-xs">
                     <span className={loadingData ? 'animate-spin' : ''}>↻</span> Refresh
                   </button>
@@ -1929,7 +2000,7 @@ NEW MEMBER REGISTRATION DETAILS
                   {
                     label: 'Total Members',
                     tamil: 'மொத்த உறுப்பினர்கள்',
-                    value: members.length,
+                    value: totalMembersCount,
                     sub: 'All time registrations',
                     tag: 'Total Roster',
                     icon: '👥'
@@ -1953,7 +2024,7 @@ NEW MEMBER REGISTRATION DETAILS
                   {
                     label: 'Signed-Up Users',
                     tamil: 'இணைய கணக்குகள்',
-                    value: users.length,
+                    value: totalUsersCount,
                     sub: 'Accounts created',
                     tag: 'Portal Accounts',
                     icon: '👤'
@@ -2057,7 +2128,7 @@ NEW MEMBER REGISTRATION DETAILS
                 const remainingPhotoSlots = Math.max(0, Math.round((cloudTotalCapacityMB * 1024 - (memberPhotosCount * 65 + galleryPhotosCount * 120)) / 65));
 
                 // Supabase Database Capacity (500 MB capacity)
-                const dbTotalRecords = members.length + users.length;
+                const dbTotalRecords = totalMembersCount + totalUsersCount;
                 const estimatedDbMB = Number(((dbTotalRecords * 2.5) / 1024).toFixed(2));
                 const dbCapacityMB = 500;
                 const dbStoragePct = Math.max(0.1, Number(((estimatedDbMB / dbCapacityMB) * 100).toFixed(2)));
@@ -2704,7 +2775,7 @@ NEW MEMBER REGISTRATION DETAILS
                   <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                     All Members
                     <span className="text-sm font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200">
-                      {members.length.toLocaleString('en-IN')}
+                      {totalMembersCount.toLocaleString('en-IN')}
                     </span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
@@ -2752,7 +2823,7 @@ NEW MEMBER REGISTRATION DETAILS
                 <select value={districtFilter}
                   onChange={e => { setDistrictFilter(e.target.value); setCurrentPage(1); }}
                   className="w-full sm:w-56 py-2.5 px-3 rounded-xl border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/15 text-sm">
-                  <option value="">All Districts ({members.length})</option>
+                  <option value="">All Districts ({totalMembersCount})</option>
                   {TAMIL_NADU_DISTRICTS.map(d => {
                     const count = members.filter(m => m.district === d).length;
                     return <option key={d} value={d}>{d} {count > 0 ? `(${count})` : ''}</option>;
@@ -3382,7 +3453,7 @@ NEW MEMBER REGISTRATION DETAILS
               {/* Status filter tabs */}
               <div className="flex items-center gap-2 flex-wrap bg-white p-2 md:p-2.5 rounded-2xl border border-slate-200/80 shadow-sm">
                 {[
-                  { id: 'all', label: 'All Members', count: members.length, color: '#003366' },
+                  { id: 'all', label: 'All Members', count: totalMembersCount, color: '#003366' },
                   { id: 'approved', label: 'Approved', count: approvedCount, color: '#10B981' },
                   { id: 'pending', label: 'Pending', count: pendingCount, color: '#F59E0B' },
                   { id: 'rejected', label: 'Rejected', count: rejectedCount, color: '#EF4444' }
