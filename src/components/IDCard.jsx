@@ -187,7 +187,7 @@ function CardFront({ member }) {
       borderRight: '1px solid #CCCCCC',
       borderTop: '1px solid #CCCCCC',
       borderBottom: '1px solid #CCCCCC',
-      fontFamily: "'Noto Sans Tamil', 'Catamaran', sans-serif",
+      fontFamily: "'Catamaran', 'Noto Sans Tamil', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
       textRendering: 'optimizeLegibility',
@@ -210,13 +210,11 @@ function CardFront({ member }) {
         </div>
       </div>
 
-      {/* Orange title bar */}
-      <div style={{ background: '#FF6B00', textAlign: 'center', padding: '2.5px 0', fontSize: '8.5px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '0.8px', flexShrink: 0 }}>
-        உறுப்பினர் அட்டை / MEMBER IDENTITY CARD
-      </div>
+      {/* Orange divider bar (clean match with back card) */}
+      <div style={{ background: '#FF6B00', height: '4px', flexShrink: 0 }} />
 
       {/* ── PHOTO (Cover-fit via direct fixed dimensions) ── */}
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '5px 0', borderBottom: '1px solid #E0E0E0', background: '#FFFFFF', flexShrink: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0', borderBottom: '1px solid #E0E0E0', background: '#FFFFFF', flexShrink: 0 }}>
         <div style={{ position: 'relative', width: '70px', height: '84px' }}>
           {memberPhoto ? (
             <img
@@ -324,7 +322,7 @@ function CardFront({ member }) {
 
       {/* ── Signature section ── */}
       <div style={{
-        padding: '3px 14px 4px 14px',
+        padding: '4px 14px 6px 14px',
         background: '#FFFFFF',
         borderTop: '0.5px solid #E0E0E0',
         display: 'flex',
@@ -380,7 +378,7 @@ function CardBack({ member }) {
       borderRight: '1px solid #CCCCCC',
       borderTop: '1px solid #CCCCCC',
       borderBottom: '1px solid #CCCCCC',
-      fontFamily: "'Noto Sans Tamil', 'Catamaran', sans-serif",
+      fontFamily: "'Catamaran', 'Noto Sans Tamil', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
       textRendering: 'optimizeLegibility',
@@ -403,8 +401,8 @@ function CardBack({ member }) {
         </div>
       </div>
 
-      {/* 3. Orange title bar spacer */}
-      <div style={{ background: '#FF6B00', textAlign: 'center', padding: '1.5px 0', fontSize: '7px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '1px', flexShrink: 0 }}></div>
+      {/* 3. Orange divider bar spacer */}
+      <div style={{ background: '#FF6B00', height: '4px', flexShrink: 0 }} />
 
       {/* 4. Content body */}
       <div style={{ padding: '7px 8px 7px 12px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', position: 'relative' }}>
