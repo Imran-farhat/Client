@@ -57,7 +57,7 @@ const captureIDCard = async (frontEl, backEl) => {
   const cloneCard = (src, newId) => {
     const clone = src.cloneNode(true);
     clone.id = newId;
-    clone.style.cssText = 'width:320px;height:480px;box-sizing:border-box;overflow:hidden;transform:none;position:relative;opacity:1;display:flex;flex-direction:column;background:#FFFFFF;border-radius:8px;font-family:Catamaran,sans-serif;';
+    clone.style.cssText = "width:320px;height:480px;box-sizing:border-box;overflow:hidden;transform:none;position:relative;opacity:1;display:flex;flex-direction:column;background:#FFFFFF;border-radius:8px;font-family:'Noto Sans Tamil',Catamaran,sans-serif;";
     clone.querySelectorAll('*').forEach(el => {
       el.style.transform = 'none';
       el.style.backdropFilter = 'none';
@@ -84,6 +84,8 @@ const captureIDCard = async (frontEl, backEl) => {
     allowTaint: true,
     backgroundColor: '#FFFFFF',
     logging: false,
+    scrollX: 0,
+    scrollY: 0,
     width: 320,
     height: 480,
     windowWidth: 1200,
@@ -93,17 +95,6 @@ const captureIDCard = async (frontEl, backEl) => {
         const el = doc.getElementById(id);
         if (!el) return;
         el.querySelectorAll('*').forEach(node => {
-          const computed = window.getComputedStyle(node);
-          if (computed.color && computed.color !== 'rgb(255, 255, 255)' && computed.color !== 'rgba(0, 0, 0, 0)') {
-            const rgb = computed.color.match(/\d+/g);
-            if (rgb) {
-              const brightness = (parseInt(rgb[0]) * 299 + parseInt(rgb[1]) * 587 + parseInt(rgb[2]) * 114) / 1000;
-              if (brightness < 200) {
-                node.style.color = '#000000';
-                node.style.fontWeight = '900';
-              }
-            }
-          }
           node.style.transform = 'none';
         });
       });

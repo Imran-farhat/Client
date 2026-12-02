@@ -128,31 +128,45 @@ function CardFront({ member }) {
   const fieldRow = (label, value, bg) => (
     <div style={{
       display: 'flex',
-      alignItems: 'center',
-      minHeight: '22px',
-      padding: '3px 10px',
+      alignItems: 'flex-start',
+      minHeight: '23px',
+      padding: '4px 10px',
       background: bg,
       borderBottom: '0.5px solid #E8EDF3',
       boxSizing: 'border-box'
     }}>
       <div style={{
-        width: '68px',
+        width: '66px',
         flexShrink: 0,
-        fontSize: '10px',
+        fontSize: '9.5px',
         fontWeight: '700',
-        color: '#444444',
+        color: '#333333',
         letterSpacing: '0.3px',
+        lineHeight: '1.35',
+        paddingTop: '1px',
         textTransform: 'uppercase',
-        textAlign: 'left'
+        textAlign: 'left',
+        whiteSpace: 'nowrap'
       }}>{label}</div>
-      <div style={{ width: '10px', flexShrink: 0, fontSize: '10.5px', color: '#BBB', textAlign: 'center' }}>:</div>
+      <div style={{
+        width: '12px',
+        flexShrink: 0,
+        fontSize: '11px',
+        fontWeight: '700',
+        color: '#555555',
+        lineHeight: '1.3',
+        textAlign: 'center',
+        marginRight: '4px'
+      }}>:</div>
       <div style={{
         flex: 1,
+        minWidth: 0,
         fontSize: '11.5px',
         fontWeight: '900',
         color: '#000000',
         wordBreak: 'break-word',
-        lineHeight: '1.22',
+        overflowWrap: 'anywhere',
+        lineHeight: '1.3',
         textAlign: 'left'
       }}>{value}</div>
     </div>
@@ -173,7 +187,7 @@ function CardFront({ member }) {
       borderRight: '1px solid #CCCCCC',
       borderTop: '1px solid #CCCCCC',
       borderBottom: '1px solid #CCCCCC',
-      fontFamily: 'Catamaran, sans-serif',
+      fontFamily: "'Noto Sans Tamil', 'Catamaran', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
       textRendering: 'optimizeLegibility',
@@ -311,7 +325,7 @@ function CardFront({ member }) {
       {/* ── Signature section ── */}
       <div style={{
         padding: '4px 14px 5px 14px',
-        background: '#FAFAFA',
+        background: '#FFFFFF',
         borderTop: '0.5px solid #E0E0E0',
         display: 'flex',
         justifyContent: 'space-between',
@@ -366,7 +380,7 @@ function CardBack({ member }) {
       borderRight: '1px solid #CCCCCC',
       borderTop: '1px solid #CCCCCC',
       borderBottom: '1px solid #CCCCCC',
-      fontFamily: 'Catamaran, sans-serif',
+      fontFamily: "'Noto Sans Tamil', 'Catamaran', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
       textRendering: 'optimizeLegibility',
@@ -439,14 +453,15 @@ function CardBack({ member }) {
         </div>
 
         {/* Nominee + blood row */}
-        <div style={{ display: 'flex', gap: '16px', borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
-          <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', gap: '10px', borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{
-              fontSize: '10px',
+              fontSize: '9.5px',
               fontWeight: '700',
-              color: '#444444',
-              letterSpacing: '0.4px',
-              textTransform: 'uppercase'
+              color: '#333333',
+              letterSpacing: '0.3px',
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap'
             }}>வாரிசுதாரர் / NOMINEE</div>
             <div style={{
               fontSize: '11.5px',
@@ -456,13 +471,14 @@ function CardBack({ member }) {
               wordBreak: 'break-word'
             }}>{member.nomineeName || '-'}</div>
           </div>
-          <div style={{ width: '80px', flexShrink: 0 }}>
+          <div style={{ width: '112px', flexShrink: 0 }}>
             <div style={{
-              fontSize: '10px',
+              fontSize: '9.5px',
               fontWeight: '700',
-              color: '#444444',
-              letterSpacing: '0.4px',
-              textTransform: 'uppercase'
+              color: '#333333',
+              letterSpacing: '0.3px',
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap'
             }}>இரத்த பிரிவு / BLOOD</div>
             <div style={{
               fontSize: '11.5px',
@@ -542,6 +558,20 @@ function CardBack({ member }) {
 function IDCard({ member, onReset, showReset = true }) {
   const frontRef = useRef(null);
   const backRef = useRef(null);
+  const [cardScale, setCardScale] = useState(() => {
+    if (typeof window === 'undefined') return 1;
+    const avail = window.innerWidth - 40;
+    return avail < 320 ? Math.max(0.72, avail / 320) : 1;
+  });
+
+  useEffect(() => {
+    const updateScale = () => {
+      const avail = window.innerWidth - 40;
+      setCardScale(avail < 320 ? Math.max(0.72, avail / 320) : 1);
+    };
+    window.addEventListener('resize', updateScale);
+    return () => window.removeEventListener('resize', updateScale);
+  }, []);
 
   // Pre-draws photo images as canvas elements (correct cover crop) before html2canvas
   // scale must match the html2canvas scale option so the canvas is drawn at full resolution
@@ -620,7 +650,7 @@ function IDCard({ member, onReset, showReset = true }) {
       flex-direction:column;
       background:#FFFFFF;
       border-radius:8px;
-      font-family:Catamaran,sans-serif;
+      font-family:'Noto Sans Tamil',Catamaran,sans-serif;
     `;
     clone.querySelectorAll('*').forEach(el => {
       el.style.transform = 'none';
@@ -644,11 +674,10 @@ function IDCard({ member, onReset, showReset = true }) {
       allowTaint: true,
       backgroundColor: '#FFFFFF',
       logging: false,
-      width: Math.ceil(clone.getBoundingClientRect().width || clone.scrollWidth || 320),
-      height: Math.ceil(
-        clone.getBoundingClientRect().height ||
-        clone.scrollHeight
-      ),
+      scrollX: 0,
+      scrollY: 0,
+      width: 320,
+      height: 480,
       windowWidth: 1200,
       windowHeight: 3000,
       imageTimeout: 15000,
@@ -658,25 +687,7 @@ function IDCard({ member, onReset, showReset = true }) {
         });
         const el = doc.getElementById('dl-front-clone');
         if (!el) return;
-        // Force all text to pure black for print
         el.querySelectorAll('*').forEach(node => {
-          const computed = window.getComputedStyle(node);
-          if (computed.color &&
-              computed.color !== 'rgb(255, 255, 255)' &&
-              computed.color !== 'rgba(0, 0, 0, 0)') {
-            // Keep white text white, darken everything else
-            const rgb = computed.color.match(/\d+/g);
-            if (rgb) {
-              const brightness =
-                (parseInt(rgb[0]) * 299 +
-                 parseInt(rgb[1]) * 587 +
-                 parseInt(rgb[2]) * 114) / 1000;
-              if (brightness < 200) {
-                node.style.color = '#000000';
-                node.style.fontWeight = '900';
-              }
-            }
-          }
           node.style.transform = 'none';
           node.style.backdropFilter = 'none';
           node.style.webkitBackdropFilter = 'none';
@@ -727,7 +738,7 @@ function IDCard({ member, onReset, showReset = true }) {
         flex-direction: column;
         background: #FFFFFF;
         border-radius: 8px;
-        font-family: Catamaran, sans-serif;
+        font-family: 'Noto Sans Tamil', Catamaran, sans-serif;
       `;
       clone.querySelectorAll('*').forEach(el => {
         el.style.transform = 'none';
@@ -758,23 +769,6 @@ function IDCard({ member, onReset, showReset = true }) {
         const el = doc.getElementById(id);
         if (!el) return;
         el.querySelectorAll('*').forEach(node => {
-          const computed = window.getComputedStyle(node);
-          if (computed.color &&
-              computed.color !== 'rgb(255, 255, 255)' &&
-              computed.color !== 'rgba(0, 0, 0, 0)') {
-            // Keep white text white, darken everything else
-            const rgb = computed.color.match(/\d+/g);
-            if (rgb) {
-              const brightness =
-                (parseInt(rgb[0]) * 299 +
-                 parseInt(rgb[1]) * 587 +
-                 parseInt(rgb[2]) * 114) / 1000;
-              if (brightness < 200) {
-                node.style.color = '#000000';
-                node.style.fontWeight = '900';
-              }
-            }
-          }
           node.style.transform = 'none';
           node.style.backdropFilter = 'none';
           node.style.webkitBackdropFilter = 'none';
@@ -788,6 +782,8 @@ function IDCard({ member, onReset, showReset = true }) {
       allowTaint: true,
       backgroundColor: '#FFFFFF',
       logging: false,
+      scrollX: 0,
+      scrollY: 0,
       width: cardW,
       height: cardH,
       windowWidth: 1200,
@@ -825,36 +821,39 @@ function IDCard({ member, onReset, showReset = true }) {
   };
 
   return (
-    <div className="space-y-6">
-      <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: '24px', justifyContent: 'center' }}>
+    <div className="space-y-6 w-full">
+      <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: '20px', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px' }}>முன்பக்கம் (Front)</p>
-          <div ref={frontRef} className="id-card-display"><CardFront member={member} /></div>
+          <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 600 }}>முன்பக்கம் (Front)</p>
+          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: `${Math.round(480 * cardScale)}px`, margin: '0 auto', overflow: 'hidden' }}>
+            <div ref={frontRef} style={{ width: '320px', height: '480px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
+              <CardFront member={member} />
+            </div>
+          </div>
         </div>
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px' }}>பின்பக்கம் (Back)</p>
-          <div ref={backRef} className="id-card-display"><CardBack member={member} /></div>
+          <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 600 }}>பின்பக்கம் (Back)</p>
+          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: `${Math.round(480 * cardScale)}px`, margin: '0 auto', overflow: 'hidden' }}>
+            <div ref={backRef} style={{ width: '320px', height: '480px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
+              <CardBack member={member} />
+            </div>
+          </div>
         </div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' }}>
-        <button type="button" onClick={downloadCard} style={{ height: '52px', padding: '0 28px', borderRadius: '12px', border: 'none', background: '#FF6B00', color: '#000000', fontSize: '14px', fontWeight: 600, cursor: 'pointer', minWidth: '200px' }}>
+        <button type="button" onClick={downloadCard} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: 'none', background: '#FF6B00', color: '#000000', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '210px', width: cardScale < 1 ? '100%' : 'auto' }}>
           அட்டை பதிவிறக்கு / Download Front
         </button>
-        <button type="button" onClick={downloadBoth} style={{ height: '52px', padding: '0 28px', borderRadius: '12px', border: '1.5px solid #FF6B00', background: '#FFFFFF', color: '#FF6B00', fontSize: '14px', fontWeight: 600, cursor: 'pointer', minWidth: '220px' }}>
+        <button type="button" onClick={downloadBoth} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #FF6B00', background: '#FFFFFF', color: '#FF6B00', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '220px', width: cardScale < 1 ? '100%' : 'auto' }}>
           இரு பக்கமும் பதிவிறக்கு / Download Both Sides
         </button>
         {showReset && (
-          <button type="button" onClick={onReset} style={{ height: '52px', padding: '0 28px', borderRadius: '12px', border: '1.5px solid #CCCCCC', background: '#FFFFFF', color: '#003366', fontSize: '14px', fontWeight: 600, cursor: 'pointer', minWidth: '200px' }}>
+          <button type="button" onClick={onReset} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #CCCCCC', background: '#FFFFFF', color: '#003366', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '200px', width: cardScale < 1 ? '100%' : 'auto' }}>
             மேலும் ஒருவரை பதிவு / Register Another
           </button>
         )}
       </div>
-
-      <style>{`
-        @media (max-width: 1024px) { .id-card-display { transform: scale(0.85); transform-origin: top center; } }
-        @media (max-width: 480px) { .id-card-display { transform: scale(0.45); transform-origin: top center; } }
-      `}</style>
     </div>
   );
 }

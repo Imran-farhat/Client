@@ -350,10 +350,8 @@ function Profile() {
                 </div>
 
                 {idCardMember && (
-                  <div className="mb-6 flex justify-center">
-                    <div className="transform scale-[0.85] origin-top">
-                      <IDCard member={idCardMember} showReset={false} />
-                    </div>
+                  <div className="mb-6 flex justify-center w-full">
+                    <IDCard member={idCardMember} showReset={false} />
                   </div>
                 )}
 

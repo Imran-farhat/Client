@@ -3155,10 +3155,8 @@ NEW MEMBER REGISTRATION DETAILS
                       </button>
                     </div>
                   </div>
-                  <div className="flex justify-center overflow-x-auto py-2">
-                    <div className="transform scale-75 md:scale-90 origin-top">
-                      <IDCard member={toIdCardShape(regSuccess)} showReset={false} />
-                    </div>
+                  <div className="flex justify-center py-2">
+                    <IDCard member={toIdCardShape(regSuccess)} showReset={false} />
                   </div>
                 </div>
               ) : (
@@ -3931,8 +3929,8 @@ NEW MEMBER REGISTRATION DETAILS
             </div>
 
             {/* Right Column: ID Card Preview */}
-            <div className="p-6 md:p-8 bg-slate-50 flex items-center justify-center overflow-x-auto md:min-w-[340px] border-t md:border-t-0 md:border-l border-slate-100">
-              <div className="transform scale-80 md:scale-95 origin-center shadow-lg rounded-2xl">
+            <div className="p-4 md:p-6 bg-slate-50 flex items-center justify-center md:min-w-[340px] border-t md:border-t-0 md:border-l border-slate-100">
+              <div className="rounded-2xl">
                 <IDCard member={toIdCardShape(selectedMember)} showReset={false} />
               </div>
             </div>
