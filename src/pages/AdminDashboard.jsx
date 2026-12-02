@@ -1321,9 +1321,12 @@ function AdminDashboard() {
       setEditPhotoPreview(null);
       setEditPhotoFile(null);
 
-      // Background reload to sync latest DB state
+      // Background reload to sync latest DB state & exact counts
       loadMembers();
-      if (andApprove) loadUsers();
+      if (andApprove) {
+        loadUsers();
+        loadExactCounts();
+      }
     } catch (err) {
       console.error('Save error:', err);
       alert('Error: ' + err.message);
@@ -1492,6 +1495,7 @@ function AdminDashboard() {
 
       closeCropper();
       loadMembers(); // Background sync without blocking
+      if (andApprove) loadExactCounts();
       alert(andApprove ? '✅ படம் பயிர் செய்யப்பட்டு அனுமதிக்கப்பட்டது! / Cropped & Approved!' : '✅ புகைப்படம் பயிர் செய்யப்பட்டு சேமிக்கப்பட்டது! / Photo Cropped & Saved!');
     } catch (err) {
       console.error('Direct crop save failed:', err);

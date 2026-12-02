@@ -88,7 +88,7 @@ function formatDateDisplay() {
 }
 
 function Register() {
-  const { currentUser, userProfile, memberData: authMemberData, refreshProfile, loading } = useAuth();
+  const { currentUser, userProfile, memberData: authMemberData, forceRefreshProfile, loading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isExplicitEdit = searchParams.get('mode') === 'edit';
@@ -457,17 +457,20 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
       return;
     }
 
-    // Read and compress immediately to prevent gigantic base64 payloads
+    // Pre-compress both preview dataURL and upload JPEG blob while user finishes form
     const reader = new FileReader();
     reader.onload = async (event) => {
       const rawBase64 = event.target.result;
-      const compressedPreview = await compressMemberPhoto(rawBase64);
+      const [compressedPreview, compressedBlob] = await Promise.all([
+        compressMemberPhoto(rawBase64),
+        compressImageFile(file),
+      ]);
       setForm(prev => ({
         ...prev,
-        photoPreview: compressedPreview, // fast lightweight preview
-        profilePhoto: file,              // for validation
-        photoFile: file,                 // actual file for upload
-        photo_base64: compressedPreview  // small safe fallback (never 15MB)
+        photoPreview: compressedPreview,
+        profilePhoto: file,
+        photoFile: compressedBlob || file,
+        photo_base64: compressedPreview
       }));
       if (errors.profilePhoto) {
         setErrors(prev => {
@@ -481,14 +484,16 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
     e.target.value = '';
   };
 
-  const uploadPhotoToStorage = async (file, currentMemberId) => {
-    if (!file) return null;
+  const uploadPhotoToStorage = async (fileOrBlob, currentMemberId) => {
+    if (!fileOrBlob) return null;
     try {
-      // Compress to JPEG (max 800px, 75% quality) before uploading
-      const compressed = await compressImageFile(file);
+      // Skip re-compression if already pre-compressed to a small JPEG Blob
+      const payload = (fileOrBlob instanceof Blob && fileOrBlob.type === 'image/jpeg' && fileOrBlob.size <= 350 * 1024)
+        ? fileOrBlob
+        : await compressImageFile(fileOrBlob);
 
       // Primary: Cloudinary (Fast CDN, Zero Bandwidth Limit)
-      const cloudinaryUrl = await uploadToCloudinary(compressed, currentMemberId);
+      const cloudinaryUrl = await uploadToCloudinary(payload, currentMemberId);
       if (cloudinaryUrl) {
         console.log('Photo uploaded to Cloudinary:', cloudinaryUrl);
         return cloudinaryUrl;
@@ -547,12 +552,10 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
     if (!form.fullName?.trim()) nextErrors.fullName = 'இந்த தகவல் அவசியம் / Full Name required';
     if (!form.posting?.trim()) nextErrors.posting = 'பதவி அவசியம் / Posting required';
     if (!form.address?.trim()) nextErrors.address = 'இந்த தகவல் அவசியம் / Address required';
-    if (!form.companyAddress?.trim()) nextErrors.companyAddress = 'இந்த தகவல் அவசியம் / Company address required';
     if (!form.bloodGroup) nextErrors.bloodGroup = 'இந்த தகவல் அவசியம் / Blood group required';
     if (!form.dob) nextErrors.dob = 'இந்த தகவல் அவசியம் / DOB required';
     if (!form.aadhaar?.match(/^\d{12}$/)) nextErrors.aadhaar = 'சரியான 12 இலக்க ஆதார் எண் உள்ளிடுக / 12-digit Aadhaar';
     if (!form.mobile?.match(/^\d{10}$/)) nextErrors.mobile = 'சரியான 10 இலக்க செல் நம்பர் உள்ளிடுக / 10-digit Mobile';
-    if (!form.nomineeName?.trim()) nextErrors.nomineeName = 'இந்த தகவல் அவசியம் / Nominee name required';
     if (form.nomineeMobile && !form.nomineeMobile.match(/^\d{10}$/)) nextErrors.nomineeMobile = 'சரியான செல் நம்பர் உள்ளிடுக / Valid Mobile';
     
     const effectivePledgeName = form.pledgeName?.trim() || form.fullName?.trim();
@@ -632,10 +635,11 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
       };
 
       const isUpdate = !!existingMember;
-      const targetMemberId = existingMember ? existingMember.member_id : await generateMemberId(preparedForm.pledgeDistrict);
-
-      // Check duplicates in parallel excluding own record
-      await checkDuplicate(preparedForm.mobile, preparedForm.aadhaar, existingMember?.member_id);
+      // Run ID generation and Aadhaar duplicate check in parallel for faster submission
+      const [targetMemberId] = await Promise.all([
+        existingMember ? Promise.resolve(existingMember.member_id) : generateMemberId(preparedForm.pledgeDistrict),
+        checkDuplicate(preparedForm.mobile, preparedForm.aadhaar, existingMember?.member_id)
+      ]);
 
       // Upload photo to Storage if a new file was chosen
       let photoUrl = preparedForm.photo_url || null;
@@ -666,9 +670,9 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
         // Fire admin email in background (non-blocking)
         sendAdminNotification(preparedForm, assignedId, isUpdate).catch(e => console.warn('Email notify error:', e));
 
-        // Background profile refresh (non-blocking)
-        if (refreshProfile) {
-          refreshProfile().catch(() => {});
+        // Force-refresh profile cache in background so /profile immediately reflects pending record
+        if (forceRefreshProfile) {
+          forceRefreshProfile().catch(() => {});
         }
 
         // Show pending confirmation screen immediately
@@ -920,7 +924,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
               <div className="space-y-4 rounded-[12px] p-5" style={{ border: '1.5px solid #E5DDD0' }}>
                 <label className="block">
                   <BiLabel tamil="முழு பெயர்" english="Full Name" required />
-                  <div className={`rounded-[8px] transition-all duration-200 ${errors.fullName ? 'animate-shake' : ''}`} style={{ marginTop: '4px' }}>
+                  <div data-field="fullName" className={`rounded-[8px] transition-all duration-200 ${errors.fullName ? 'animate-shake' : ''}`} style={{ marginTop: '4px' }}>
                     <input
                       value={form.fullName}
                       onChange={handleChange('fullName')}
@@ -934,7 +938,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 
                 <label className="block">
                   <BiLabel tamil="பதவி" english="Posting" required />
-                  <div className={`rounded-[8px] transition-all duration-200 ${errors.posting ? 'animate-shake' : ''}`} style={{ marginTop: '4px' }}>
+                  <div data-field="posting" className={`rounded-[8px] transition-all duration-200 ${errors.posting ? 'animate-shake' : ''}`} style={{ marginTop: '4px' }}>
                     <input
                       value={form.posting}
                       onChange={handleChange('posting')}
@@ -948,7 +952,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 
                 <label className="block">
                   <BiLabel tamil="சரியான முகவரி" english="Correct Address" required />
-                  <div style={{ marginTop: '4px' }}>
+                  <div data-field="address" style={{ marginTop: '4px' }}>
                     <textarea
                       rows="2"
                       value={form.address}
@@ -979,7 +983,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block">
                     <BiLabel tamil="இரத்த பிரிவு" english="Blood Group" required />
-                    <div style={{ marginTop: '4px' }}>
+                    <div data-field="bloodGroup" style={{ marginTop: '4px' }}>
                       <input
                         type="text"
                         placeholder="இரத்த பிரிவு / Blood Group"
@@ -994,7 +998,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 
                   <label className="block">
                     <BiLabel tamil="பிறந்த தேதி" english="Date of Birth" required />
-                    <div style={{ marginTop: '4px' }}>
+                    <div data-field="dob" style={{ marginTop: '4px' }}>
                       <input
                         type="date"
                         value={form.dob}
@@ -1010,7 +1014,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block">
                     <BiLabel tamil="ஆதார் எண்" english="Aadhaar Number" required />
-                    <div style={{ marginTop: '4px' }}>
+                    <div data-field="aadhaar" style={{ marginTop: '4px' }}>
                       <input
                         value={form.aadhaar}
                         inputMode="numeric"
@@ -1026,7 +1030,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
 
                   <label className="block">
                     <BiLabel tamil="செல் நம்பர்" english="Mobile Number" required />
-                    <div style={{ marginTop: '4px' }}>
+                    <div data-field="mobile" style={{ marginTop: '4px' }}>
                       <input
                         value={form.mobile}
                         inputMode="numeric"
@@ -1073,7 +1077,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
               </div>
 
               <div className="flex flex-col items-center gap-6 md:flex-row md:items-start">
-                <div className="w-full rounded-[12px] p-5 text-center" style={{ border: '1.5px solid #E5DDD0' }}>
+                <div data-field="profilePhoto" className="w-full rounded-[12px] p-5 text-center" style={{ border: '1.5px solid #E5DDD0' }}>
                   <p className="mb-3 text-sm font-semibold" style={{ color: '#2C3E6B' }}>உறுப்பினர் படம்</p>
                   <label className="group relative mx-auto block cursor-pointer" style={{ width: '120px', height: '140px' }}>
                     {getPhotoSrc(form) ? (
@@ -1131,7 +1135,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
               <div className="rounded-[12px] p-4" style={{ border: '1.5px solid #E5DDD0', marginBottom: '8px' }}>
                 <label className="block">
                   <BiLabel tamil="மாவட்டம்" english="District" required />
-                  <div style={{ marginTop: '4px', position: 'relative' }}>
+                  <div data-field="pledgeDistrict" style={{ marginTop: '4px', position: 'relative' }}>
                     <select
                       value={findDistrictIndex(form.pledgeDistrict)}
                       onChange={handleDistrictChange}
@@ -1180,6 +1184,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
                 <p className="text-[13px] leading-[1.8] md:text-sm" style={{ color: '#1A1A2E' }}>
                   ஐயா,
                   <input
+                    data-field="pledgeName"
                     value={form.pledgeName}
                     onChange={handleChange('pledgeName')}
                     placeholder="Name"
@@ -1203,6 +1208,7 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
                   {' '}<strong>{form.pledgeDistrict || '___________'}</strong>{' '}
                   மாவட்டம்
                   <input
+                    data-field="pledgeBranch"
                     value={form.pledgeBranch}
                     onChange={handleChange('pledgeBranch')}
                     placeholder="Branch"

@@ -24,10 +24,16 @@ const AUTHORITIES = [
   }
 ];
 
+const processedSignatureCache = new Map();
+
 function DarkSignature({ src, alt, style }) {
-  const [blackSign, setBlackSign] = useState(src);
+  const [blackSign, setBlackSign] = useState(() => processedSignatureCache.get(src) || src);
 
   useEffect(() => {
+    if (processedSignatureCache.has(src)) {
+      setBlackSign(processedSignatureCache.get(src));
+      return;
+    }
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -94,7 +100,9 @@ function DarkSignature({ src, alt, style }) {
           }
         }
         ctx.putImageData(imgData, 0, 0);
-        setBlackSign(canvas.toDataURL());
+        const resultUrl = canvas.toDataURL();
+        processedSignatureCache.set(src, resultUrl);
+        setBlackSign(resultUrl);
       } catch (err) {
         console.error('Error processing signature:', err);
       }
@@ -121,30 +129,30 @@ function CardFront({ member }) {
     <div style={{
       display: 'flex',
       alignItems: 'center',
-      minHeight: '23px',
-      padding: '4px 10px',
+      minHeight: '22px',
+      padding: '3px 10px',
       background: bg,
       borderBottom: '0.5px solid #E8EDF3',
       boxSizing: 'border-box'
     }}>
       <div style={{
-        width: '65px',
+        width: '68px',
         flexShrink: 0,
-        fontSize: '9px',
+        fontSize: '10px',
         fontWeight: '700',
         color: '#444444',
-        letterSpacing: '0.5px',
+        letterSpacing: '0.3px',
         textTransform: 'uppercase',
         textAlign: 'left'
       }}>{label}</div>
-      <div style={{ width: '12px', flexShrink: 0, fontSize: '10px', color: '#BBB', textAlign: 'center' }}>:</div>
+      <div style={{ width: '10px', flexShrink: 0, fontSize: '10.5px', color: '#BBB', textAlign: 'center' }}>:</div>
       <div style={{
         flex: 1,
-        fontSize: '10px',
+        fontSize: '11.5px',
         fontWeight: '900',
         color: '#000000',
         wordBreak: 'break-word',
-        lineHeight: '1.3',
+        lineHeight: '1.22',
         textAlign: 'left'
       }}>{value}</div>
     </div>
@@ -180,21 +188,21 @@ function CardFront({ member }) {
       </div>
 
       {/* Navy header */}
-      <div style={{ background: '#003366', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-        <img src={'/logo.png'} alt="TIWTN" style={{ width: '38px', height: '38px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: '10px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.25' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
-          <div style={{ fontSize: '7px', fontWeight: '700', color: '#E0E0E0', letterSpacing: '0.3px', marginTop: '1px' }}>WELDING PROFESSIONALS WELFARE ASSOCIATION</div>
+      <div style={{ background: '#003366', padding: '6px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        <img src={'/logo.png'} alt="TIWTN" style={{ width: '44px', height: '44px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '12px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
+          <div style={{ fontSize: '7.5px', fontWeight: '700', color: '#E0E0E0', letterSpacing: '0.25px', marginTop: '2px' }}>WELDING PROFESSIONALS WELFARE ASSOCIATION</div>
         </div>
       </div>
 
       {/* Orange title bar */}
-      <div style={{ background: '#FF6B00', textAlign: 'center', padding: '4px 0', fontSize: '8px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '1px', flexShrink: 0 }}>
+      <div style={{ background: '#FF6B00', textAlign: 'center', padding: '3.5px 0', fontSize: '8.5px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '0.8px', flexShrink: 0 }}>
         உறுப்பினர் அட்டை / MEMBER IDENTITY CARD
       </div>
 
       {/* ── PHOTO (Cover-fit via direct fixed dimensions) ── */}
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0', borderBottom: '1px solid #E0E0E0', background: '#FFFFFF', flexShrink: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0', borderBottom: '1px solid #E0E0E0', background: '#FFFFFF', flexShrink: 0 }}>
         <div style={{ position: 'relative', width: '70px', height: '84px' }}>
           {memberPhoto ? (
             <img
@@ -277,22 +285,22 @@ function CardFront({ member }) {
       </div>
 
       {/* ── Member ID bar ── */}
-      <div style={{ padding: '5px 10px', background: '#EBF0F8', borderBottom: '0.5px solid #D8E2EF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+      <div style={{ padding: '4px 10px', background: '#EBF0F8', borderBottom: '0.5px solid #D8E2EF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
         <div>
           <div style={{
-            fontSize: '9px',
+            fontSize: '9.5px',
             fontWeight: '700',
             color: '#444444',
-            letterSpacing: '0.5px',
+            letterSpacing: '0.4px',
             textTransform: 'uppercase',
-            marginBottom: '2px'
+            marginBottom: '1.5px'
           }}>உறுப்பினர் எண் / Member ID</div>
           <div style={{
             fontFamily: 'Courier Prime, Courier New, monospace',
-            fontSize: '11px',
+            fontSize: '12px',
             fontWeight: '900',
             color: '#000000',
-            letterSpacing: '2px'
+            letterSpacing: '1.8px'
           }}>
             {member.memberId || 'TIWTN-2026-XXXXX'}
           </div>
@@ -302,7 +310,7 @@ function CardFront({ member }) {
 
       {/* ── Signature section ── */}
       <div style={{
-        padding: '5px 14px 6px 14px',
+        padding: '4px 14px 5px 14px',
         background: '#FAFAFA',
         borderTop: '0.5px solid #E0E0E0',
         display: 'flex',
@@ -373,11 +381,11 @@ function CardBack({ member }) {
       </div>
 
       {/* 2. Navy header — same as front */}
-      <div style={{ background: '#003366', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-        <img src={'/logo.png'} alt="TIWTN" style={{ width: '38px', height: '38px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: '10px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.25' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
-          <div style={{ fontSize: '7px', fontWeight: '700', color: '#E0E0E0', letterSpacing: '0.3px', marginTop: '1px' }}>WELDING PROFESSIONALS WELFARE ASSOCIATION</div>
+      <div style={{ background: '#003366', padding: '6px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        <img src={'/logo.png'} alt="TIWTN" style={{ width: '44px', height: '44px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '12px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
+          <div style={{ fontSize: '7.5px', fontWeight: '700', color: '#E0E0E0', letterSpacing: '0.25px', marginTop: '2px' }}>WELDING PROFESSIONALS WELFARE ASSOCIATION</div>
         </div>
       </div>
 
@@ -385,26 +393,26 @@ function CardBack({ member }) {
       <div style={{ background: '#FF6B00', textAlign: 'center', padding: '1.5px 0', fontSize: '7px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '1px', flexShrink: 0 }}></div>
 
       {/* 4. Content body */}
-      <div style={{ padding: '8px 8px 8px 12px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', position: 'relative' }}>
+      <div style={{ padding: '7px 8px 7px 12px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', position: 'relative' }}>
 
         {/* Office address */}
         <div style={{
-          padding: '4px 0 6px',
+          padding: '3px 0 5px',
           borderBottom: '0.5px solid #E0E0E0'
         }}>
           <div style={{
-            fontSize: '9px',
+            fontSize: '10px',
             fontWeight: '700',
             color: '#444444',
-            letterSpacing: '0.5px',
+            letterSpacing: '0.4px',
             textTransform: 'uppercase',
-            marginBottom: '3px'
+            marginBottom: '2px'
           }}>அலுவல முகவரி / OFFICE ADDRESS</div>
           <div style={{
-            fontSize: '10px',
+            fontSize: '11px',
             fontWeight: '900',
             color: '#000000',
-            lineHeight: '1.3'
+            lineHeight: '1.28'
           }}>
             தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்<br/>
             133/34, 1A, 1A பெங்களூர் ஹைவே,<br/>
@@ -413,92 +421,92 @@ function CardBack({ member }) {
         </div>
 
         {/* Joined date */}
-        <div style={{ borderBottom: '0.5px solid #E0E0E0', padding: '5px 0' }}>
-          <div style={{
-            fontSize: '9px',
-            fontWeight: '700',
-            color: '#444444',
-            letterSpacing: '0.5px',
-            textTransform: 'uppercase',
-            marginBottom: '2.5px'
-          }}>இணைந்த தேதி / DATE OF JOINED</div>
+        <div style={{ borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
           <div style={{
             fontSize: '10px',
+            fontWeight: '700',
+            color: '#444444',
+            letterSpacing: '0.4px',
+            textTransform: 'uppercase',
+            marginBottom: '2px'
+          }}>இணைந்த தேதி / DATE OF JOINED</div>
+          <div style={{
+            fontSize: '11.5px',
             fontWeight: '900',
             color: '#000000',
-            lineHeight: '1.3'
+            lineHeight: '1.25'
           }}>{member.joiningDate || member.joinDate || '-'}</div>
         </div>
 
         {/* Nominee + blood row */}
-        <div style={{ display: 'flex', gap: '16px', borderBottom: '0.5px solid #E0E0E0', padding: '5px 0' }}>
+        <div style={{ display: 'flex', gap: '16px', borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
           <div style={{ flex: 1 }}>
             <div style={{
-              fontSize: '9px',
+              fontSize: '10px',
               fontWeight: '700',
               color: '#444444',
-              letterSpacing: '0.5px',
+              letterSpacing: '0.4px',
               textTransform: 'uppercase'
             }}>வாரிசுதாரர் / NOMINEE</div>
             <div style={{
-              fontSize: '10px',
+              fontSize: '11.5px',
               fontWeight: '900',
               color: '#000000',
-              lineHeight: '1.3',
+              lineHeight: '1.25',
               wordBreak: 'break-word'
             }}>{member.nomineeName || '-'}</div>
           </div>
           <div style={{ width: '80px', flexShrink: 0 }}>
             <div style={{
-              fontSize: '9px',
+              fontSize: '10px',
               fontWeight: '700',
               color: '#444444',
-              letterSpacing: '0.5px',
+              letterSpacing: '0.4px',
               textTransform: 'uppercase'
             }}>இரத்த பிரிவு / BLOOD</div>
             <div style={{
-              fontSize: '10px',
+              fontSize: '11.5px',
               fontWeight: '900',
               color: '#000000',
-              lineHeight: '1.3'
+              lineHeight: '1.25'
             }}>{member.bloodGroup || '-'}</div>
           </div>
         </div>
 
         {/* Aadhaar */}
-        <div style={{ borderBottom: '0.5px solid #E0E0E0', padding: '5px 0' }}>
+        <div style={{ borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
           <div style={{
-            fontSize: '9px',
+            fontSize: '10px',
             fontWeight: '700',
             color: '#444444',
-            letterSpacing: '0.5px',
+            letterSpacing: '0.4px',
             textTransform: 'uppercase',
-            marginBottom: '2.5px'
+            marginBottom: '2px'
           }}>ஆதார் எண் / AADHAAR</div>
           <div style={{
             fontFamily: 'Courier Prime, Courier New, monospace',
-            fontSize: '11px',
+            fontSize: '12px',
             fontWeight: '900',
             color: '#000000',
-            letterSpacing: '2px'
+            letterSpacing: '1.8px'
           }}>{member.aadhaar || member.aadhar || '-'}</div>
         </div>
 
         {/* Contact Numbers */}
-        <div style={{ borderBottom: '0.5px solid #E0E0E0', padding: '5px 0' }}>
-          <div style={{
-            fontSize: '9px',
-            fontWeight: '700',
-            color: '#444444',
-            letterSpacing: '0.5px',
-            textTransform: 'uppercase',
-            marginBottom: '2.5px'
-          }}>தொடர்பு எண் / CONTACT NO</div>
+        <div style={{ borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
           <div style={{
             fontSize: '10px',
+            fontWeight: '700',
+            color: '#444444',
+            letterSpacing: '0.4px',
+            textTransform: 'uppercase',
+            marginBottom: '2px'
+          }}>தொடர்பு எண் / CONTACT NO</div>
+          <div style={{
+            fontSize: '11.5px',
             fontWeight: '900',
             color: '#000000',
-            lineHeight: '1.3'
+            lineHeight: '1.25'
           }}>
             +91 98765 43210, +91 86085 08342
           </div>
@@ -627,9 +635,8 @@ function IDCard({ member, onReset, showReset = true }) {
     wrap.appendChild(clone);
 
     await document.fonts.ready;
-    await new Promise(r => setTimeout(r, 400));
     await replacePhotosWithCanvas(clone, 5);
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise(r => setTimeout(r, 50));
 
     const canvas = await html2canvas(clone, {
       scale: 5,
@@ -740,9 +747,8 @@ function IDCard({ member, onReset, showReset = true }) {
     wrap.appendChild(backClone);
 
     await document.fonts.ready;
-    await new Promise(r => setTimeout(r, 400));
     await replacePhotosWithCanvas(frontClone, 5);
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise(r => setTimeout(r, 50));
 
     const cardW = 320;
     const cardH = 480;

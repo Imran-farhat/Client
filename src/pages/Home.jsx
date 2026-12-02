@@ -8,7 +8,7 @@ import { supabase } from '../supabase/client';
 import { getSWRCache, setSWRCache } from '../utils/cache';
 import SEO from '../components/SEO';
 
-const HOME_COUNT_CACHE_KEY = 'home_member_count';
+const HOME_COUNT_CACHE_KEY = 'home_approved_member_count';
 
 const STATIC_STATS = [
   { label: 'செயல்பாட்டு ஆண்டுகள்', suffix: '+', staticNum: 6 },
@@ -19,14 +19,15 @@ function Home() {
   const [memberCount, setMemberCount] = useState(() => getSWRCache(HOME_COUNT_CACHE_KEY));
   const debounceRef = useRef(null);
 
-  // Fetch live member count from Supabase (stale-while-revalidate)
+  // Fetch live approved member count from Supabase (pending/rejected are excluded until approved)
   useEffect(() => {
     let mounted = true;
     const fetchCount = async () => {
       try {
         const { count: rawCount, error } = await supabase
           .from('members')
-          .select('*', { count: 'exact', head: true });
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'approved');
         if (error) throw error;
         const total = rawCount ?? 0;
         if (!mounted) return;
