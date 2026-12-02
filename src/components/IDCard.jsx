@@ -129,8 +129,8 @@ function CardFront({ member }) {
     <div style={{
       display: 'flex',
       alignItems: 'flex-start',
-      minHeight: '21px',
-      padding: '3px 10px',
+      minHeight: '22px',
+      padding: '3.5px 10px 6px 10px',
       background: bg,
       borderBottom: '0.5px solid #E8EDF3',
       boxSizing: 'border-box'
@@ -138,11 +138,11 @@ function CardFront({ member }) {
       <div style={{
         width: '74px',
         flexShrink: 0,
-        fontSize: '10.5px',
+        fontSize: '10px',
         fontWeight: '700',
         color: '#333333',
         letterSpacing: '0.3px',
-        lineHeight: '1.3',
+        lineHeight: '1.35',
         paddingTop: '1px',
         textTransform: 'uppercase',
         textAlign: 'left',
@@ -151,22 +151,23 @@ function CardFront({ member }) {
       <div style={{
         width: '12px',
         flexShrink: 0,
-        fontSize: '12px',
+        fontSize: '11.5px',
         fontWeight: '700',
         color: '#555555',
-        lineHeight: '1.25',
+        lineHeight: '1.35',
         textAlign: 'center',
         marginRight: '4px'
       }}>:</div>
       <div style={{
         flex: 1,
         minWidth: 0,
-        fontSize: '12.5px',
-        fontWeight: '800',
+        fontSize: '12px',
+        fontWeight: '700',
         color: '#000000',
         wordBreak: 'break-word',
         overflowWrap: 'anywhere',
-        lineHeight: '1.28',
+        lineHeight: '1.35',
+        paddingBottom: '1px',
         textAlign: 'left'
       }}>{value}</div>
     </div>
@@ -187,7 +188,7 @@ function CardFront({ member }) {
       borderRight: '1px solid #CCCCCC',
       borderTop: '1px solid #CCCCCC',
       borderBottom: '1px solid #CCCCCC',
-      fontFamily: "'Catamaran', 'Noto Sans Tamil', sans-serif",
+      fontFamily: "'Noto Sans Tamil', 'DM Sans', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
       flexShrink: 0,
@@ -377,7 +378,7 @@ function CardBack({ member }) {
       borderRight: '1px solid #CCCCCC',
       borderTop: '1px solid #CCCCCC',
       borderBottom: '1px solid #CCCCCC',
-      fontFamily: "'Catamaran', 'Noto Sans Tamil', sans-serif",
+      fontFamily: "'Noto Sans Tamil', 'DM Sans', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
       flexShrink: 0,
