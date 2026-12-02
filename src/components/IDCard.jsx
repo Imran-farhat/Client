@@ -129,8 +129,8 @@ function CardFront({ member }) {
     <div style={{
       display: 'flex',
       alignItems: 'flex-start',
-      minHeight: '23px',
-      padding: '4px 10px',
+      minHeight: '20px',
+      padding: '2.5px 10px',
       background: bg,
       borderBottom: '0.5px solid #E8EDF3',
       boxSizing: 'border-box'
@@ -142,7 +142,7 @@ function CardFront({ member }) {
         fontWeight: '700',
         color: '#333333',
         letterSpacing: '0.3px',
-        lineHeight: '1.35',
+        lineHeight: '1.3',
         paddingTop: '1px',
         textTransform: 'uppercase',
         textAlign: 'left',
@@ -154,7 +154,7 @@ function CardFront({ member }) {
         fontSize: '11px',
         fontWeight: '700',
         color: '#555555',
-        lineHeight: '1.3',
+        lineHeight: '1.25',
         textAlign: 'center',
         marginRight: '4px'
       }}>:</div>
@@ -166,7 +166,7 @@ function CardFront({ member }) {
         color: '#000000',
         wordBreak: 'break-word',
         overflowWrap: 'anywhere',
-        lineHeight: '1.3',
+        lineHeight: '1.25',
         textAlign: 'left'
       }}>{value}</div>
     </div>
@@ -175,7 +175,7 @@ function CardFront({ member }) {
   return (
     <div id="id-card-front" style={{
       width: '320px',
-      height: '480px',
+      minHeight: '480px',
       display: 'flex',
       flexDirection: 'column',
       position: 'relative',
@@ -195,14 +195,14 @@ function CardFront({ member }) {
       boxSizing: 'border-box'
     }}>
       {/* Top tricolor */}
-      <div style={{ display: 'flex', height: '7px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', height: '6px', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
         <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
         <div style={{ flex: 1, background: '#008000' }} />
       </div>
 
       {/* Navy header */}
-      <div style={{ background: '#003366', padding: '6px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+      <div style={{ background: '#003366', padding: '5px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         <img src={'/logo.png'} alt="TIWTN" style={{ width: '44px', height: '44px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: '12px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
@@ -211,12 +211,12 @@ function CardFront({ member }) {
       </div>
 
       {/* Orange title bar */}
-      <div style={{ background: '#FF6B00', textAlign: 'center', padding: '3.5px 0', fontSize: '8.5px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '0.8px', flexShrink: 0 }}>
+      <div style={{ background: '#FF6B00', textAlign: 'center', padding: '2.5px 0', fontSize: '8.5px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '0.8px', flexShrink: 0 }}>
         உறுப்பினர் அட்டை / MEMBER IDENTITY CARD
       </div>
 
       {/* ── PHOTO (Cover-fit via direct fixed dimensions) ── */}
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0', borderBottom: '1px solid #E0E0E0', background: '#FFFFFF', flexShrink: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '5px 0', borderBottom: '1px solid #E0E0E0', background: '#FFFFFF', flexShrink: 0 }}>
         <div style={{ position: 'relative', width: '70px', height: '84px' }}>
           {memberPhoto ? (
             <img
@@ -299,7 +299,7 @@ function CardFront({ member }) {
       </div>
 
       {/* ── Member ID bar ── */}
-      <div style={{ padding: '4px 10px', background: '#EBF0F8', borderBottom: '0.5px solid #D8E2EF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+      <div style={{ padding: '3.5px 10px', background: '#EBF0F8', borderBottom: '0.5px solid #D8E2EF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
         <div>
           <div style={{
             fontSize: '9.5px',
@@ -307,7 +307,7 @@ function CardFront({ member }) {
             color: '#444444',
             letterSpacing: '0.4px',
             textTransform: 'uppercase',
-            marginBottom: '1.5px'
+            marginBottom: '1px'
           }}>உறுப்பினர் எண் / Member ID</div>
           <div style={{
             fontFamily: 'Courier Prime, Courier New, monospace',
@@ -324,7 +324,7 @@ function CardFront({ member }) {
 
       {/* ── Signature section ── */}
       <div style={{
-        padding: '4px 14px 5px 14px',
+        padding: '3px 14px 4px 14px',
         background: '#FFFFFF',
         borderTop: '0.5px solid #E0E0E0',
         display: 'flex',
@@ -338,8 +338,8 @@ function CardFront({ member }) {
               src={auth.sign}
               alt={auth.nameTamil}
               style={{
-                width: '90px',
-                height: '32px',
+                width: '86px',
+                height: '28px',
                 objectFit: 'contain',
                 objectPosition: 'center bottom',
                 display: 'block',
@@ -347,15 +347,15 @@ function CardFront({ member }) {
               }}
             />
             <div style={{ borderTop: '1.5px solid #000000', width: '100%', marginBottom: '2px' }} />
-            <div style={{ fontSize: '9px', fontWeight: '900', color: '#000000', lineHeight: '1.2' }}>{auth.nameTamil}</div>
-            <div style={{ fontSize: '7.5px', fontWeight: '800', color: '#000000', lineHeight: '1.2' }}>{auth.role}</div>
-            <div style={{ fontSize: '7.5px', fontWeight: '800', color: '#000000', lineHeight: '1.2' }}>{auth.roleEn}</div>
+            <div style={{ fontSize: '9px', fontWeight: '900', color: '#000000', lineHeight: '1.18' }}>{auth.nameTamil}</div>
+            <div style={{ fontSize: '7.5px', fontWeight: '800', color: '#000000', lineHeight: '1.18' }}>{auth.role}</div>
+            <div style={{ fontSize: '7.5px', fontWeight: '800', color: '#000000', lineHeight: '1.18' }}>{auth.roleEn}</div>
           </div>
         ))}
       </div>
 
       {/* Bottom tricolor */}
-      <div style={{ display: 'flex', height: '7px', width: '100%', flexShrink: 0 }}>
+      <div style={{ display: 'flex', height: '6px', width: '100%', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
         <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
         <div style={{ flex: 1, background: '#008000' }} />
@@ -368,7 +368,7 @@ function CardBack({ member }) {
   return (
     <div id="id-card-back" style={{
       width: '320px',
-      height: '480px',
+      minHeight: '480px',
       display: 'flex',
       flexDirection: 'column',
       position: 'relative',
@@ -388,14 +388,14 @@ function CardBack({ member }) {
       boxSizing: 'border-box'
     }}>
       {/* 1. Tricolor top */}
-      <div style={{ display: 'flex', height: '7px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', height: '6px', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
         <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
         <div style={{ flex: 1, background: '#008000' }} />
       </div>
 
       {/* 2. Navy header — same as front */}
-      <div style={{ background: '#003366', padding: '6px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+      <div style={{ background: '#003366', padding: '5px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         <img src={'/logo.png'} alt="TIWTN" style={{ width: '44px', height: '44px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: '12px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
@@ -540,13 +540,13 @@ function CardBack({ member }) {
 
         {/* Watermark */}
         <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', opacity: 0.04, pointerEvents: 'none', zIndex: 0 }}>
-          <img src={'/logo.png'} alt="watermark" style={{ width: '130px', height: '130px' }} />
+          <img src={'/logo.png'} alt="watermark" style={{ width: '130px', height: '130px', borderRadius: '50%' }} />
         </div>
 
       </div>
 
       {/* 5. Tricolor bottom — flow, last child */}
-      <div style={{ display: 'flex', height: '7px', width: '100%', marginTop: 'auto', flexShrink: 0 }}>
+      <div style={{ display: 'flex', height: '6px', width: '100%', marginTop: 'auto', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
         <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
         <div style={{ flex: 1, background: '#008000' }} />
@@ -556,21 +556,27 @@ function CardBack({ member }) {
 }
 
 function IDCard({ member, onReset, showReset = true }) {
+  const containerRef = useRef(null);
   const frontRef = useRef(null);
   const backRef = useRef(null);
-  const [cardScale, setCardScale] = useState(() => {
-    if (typeof window === 'undefined') return 1;
-    const avail = window.innerWidth - 40;
-    return avail < 320 ? Math.max(0.72, avail / 320) : 1;
-  });
+  const [cardScale, setCardScale] = useState(1);
 
   useEffect(() => {
     const updateScale = () => {
-      const avail = window.innerWidth - 40;
-      setCardScale(avail < 320 ? Math.max(0.72, avail / 320) : 1);
+      const containerW = containerRef.current?.clientWidth || window.innerWidth;
+      setCardScale(containerW < 320 ? Math.max(0.7, containerW / 320) : 1);
     };
+    updateScale();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      ro = new ResizeObserver(updateScale);
+      ro.observe(containerRef.current);
+    }
     window.addEventListener('resize', updateScale);
-    return () => window.removeEventListener('resize', updateScale);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', updateScale);
+    };
   }, []);
 
   // Pre-draws photo images as canvas elements (correct cover crop) before html2canvas
@@ -622,6 +628,34 @@ function IDCard({ member, onReset, showReset = true }) {
     })));
   };
 
+  const prepareCardClone = (id, cloneId) => {
+    const src = document.getElementById(id);
+    const clone = src.cloneNode(true);
+    clone.id = cloneId;
+    // Preserve ALL exact inline styles (borderLeft orange bar, borderRadius, borders, fonts)
+    clone.style.transform = 'none';
+    clone.style.margin = '0';
+    clone.style.position = 'relative';
+    clone.style.opacity = '1';
+    clone.querySelectorAll('*').forEach(el => {
+      el.style.transform = 'none';
+      el.style.backdropFilter = 'none';
+      el.style.webkitBackdropFilter = 'none';
+    });
+    clone.querySelectorAll('img').forEach(img => {
+      img.style.opacity = '1';
+      img.style.visibility = 'visible';
+      img.crossOrigin = 'anonymous';
+    });
+    // Restore subtle watermark opacity
+    const wmImg = clone.querySelector('img[alt="watermark"]');
+    if (wmImg && wmImg.parentElement) {
+      wmImg.parentElement.style.transform = 'translate(-50%, -50%)';
+      wmImg.parentElement.style.opacity = '0.04';
+    }
+    return clone;
+  };
+
   const downloadCard = async () => {
     const wrap = document.createElement('div');
     wrap.style.cssText = `
@@ -635,38 +669,15 @@ function IDCard({ member, onReset, showReset = true }) {
     `;
     document.body.appendChild(wrap);
 
-    const src = document.getElementById('id-card-front');
-    const clone = src.cloneNode(true);
-    clone.id = 'dl-front-clone';
-    clone.style.cssText = `
-      width:320px;
-      height:480px;
-      box-sizing:border-box;
-      overflow:hidden;
-      transform:none;
-      position:relative;
-      opacity:1;
-      display:flex;
-      flex-direction:column;
-      background:#FFFFFF;
-      border-radius:8px;
-      font-family:'Noto Sans Tamil',Catamaran,sans-serif;
-    `;
-    clone.querySelectorAll('*').forEach(el => {
-      el.style.transform = 'none';
-      el.style.backdropFilter = 'none';
-      el.style.webkitBackdropFilter = 'none';
-    });
-    clone.querySelectorAll('img').forEach(img => {
-      img.style.opacity = '1';
-      img.style.visibility = 'visible';
-      img.crossOrigin = 'anonymous';
-    });
+    const clone = prepareCardClone('id-card-front', 'dl-front-clone');
     wrap.appendChild(clone);
 
     await document.fonts.ready;
     await replacePhotosWithCanvas(clone, 5);
     await new Promise(r => setTimeout(r, 50));
+
+    const captureW = clone.offsetWidth || 320;
+    const captureH = clone.offsetHeight || 480;
 
     const canvas = await html2canvas(clone, {
       scale: 5,
@@ -676,21 +687,14 @@ function IDCard({ member, onReset, showReset = true }) {
       logging: false,
       scrollX: 0,
       scrollY: 0,
-      width: 320,
-      height: 480,
+      width: captureW,
+      height: captureH,
       windowWidth: 1200,
       windowHeight: 3000,
       imageTimeout: 15000,
       onclone: (doc) => {
         doc.querySelectorAll('img').forEach(img => {
           img.crossOrigin = 'anonymous';
-        });
-        const el = doc.getElementById('dl-front-clone');
-        if (!el) return;
-        el.querySelectorAll('*').forEach(node => {
-          node.style.transform = 'none';
-          node.style.backdropFilter = 'none';
-          node.style.webkitBackdropFilter = 'none';
         });
       }
     });
@@ -717,43 +721,14 @@ function IDCard({ member, onReset, showReset = true }) {
       background:#FFFFFF;
       display:flex;
       flex-direction:row;
+      align-items:flex-start;
       gap:20px;
       padding:20px;
     `;
     document.body.appendChild(wrap);
 
-    const cloneCard = (id) => {
-      const src = document.getElementById(id);
-      const clone = src.cloneNode(true);
-      clone.id = id + '-clone';
-      clone.style.cssText = `
-        width: 320px;
-        height: 480px;
-        box-sizing: border-box;
-        overflow: hidden;
-        transform: none;
-        position: relative;
-        opacity: 1;
-        display: flex;
-        flex-direction: column;
-        background: #FFFFFF;
-        border-radius: 8px;
-        font-family: 'Noto Sans Tamil', Catamaran, sans-serif;
-      `;
-      clone.querySelectorAll('*').forEach(el => {
-        el.style.transform = 'none';
-        el.style.backdropFilter = 'none';
-        el.style.webkitBackdropFilter = 'none';
-      });
-      clone.querySelectorAll('img').forEach(img => {
-        img.style.opacity = '1';
-        img.crossOrigin = 'anonymous';
-      });
-      return clone;
-    };
-
-    const frontClone = cloneCard('id-card-front');
-    const backClone = cloneCard('id-card-back');
+    const frontClone = prepareCardClone('id-card-front', 'id-card-front-clone');
+    const backClone = prepareCardClone('id-card-back', 'id-card-back-clone');
     wrap.appendChild(frontClone);
     wrap.appendChild(backClone);
 
@@ -761,22 +736,10 @@ function IDCard({ member, onReset, showReset = true }) {
     await replacePhotosWithCanvas(frontClone, 5);
     await new Promise(r => setTimeout(r, 50));
 
-    const cardW = 320;
-    const cardH = 480;
+    const cardW = Math.max(frontClone.offsetWidth || 320, backClone.offsetWidth || 320);
+    const cardH = Math.max(frontClone.offsetHeight || 480, backClone.offsetHeight || 480);
 
-    const oncloneProcessor = (doc) => {
-      ['id-card-front-clone', 'id-card-back-clone'].forEach(id => {
-        const el = doc.getElementById(id);
-        if (!el) return;
-        el.querySelectorAll('*').forEach(node => {
-          node.style.transform = 'none';
-          node.style.backdropFilter = 'none';
-          node.style.webkitBackdropFilter = 'none';
-        });
-      });
-    };
-
-    const captureOpts = {
+    const baseOpts = {
       scale: 5,
       useCORS: true,
       allowTaint: true,
@@ -789,21 +752,27 @@ function IDCard({ member, onReset, showReset = true }) {
       windowWidth: 1200,
       windowHeight: 3000,
       imageTimeout: 15000,
-      onclone: oncloneProcessor
+      onclone: (doc) => {
+        doc.querySelectorAll('img').forEach(img => {
+          img.crossOrigin = 'anonymous';
+        });
+      }
     };
 
-    const frontCanvas = await html2canvas(frontClone, captureOpts);
-    const backCanvas = await html2canvas(backClone, captureOpts);
+    const [frontCanvas, backCanvas] = await Promise.all([
+      html2canvas(frontClone, baseOpts),
+      html2canvas(backClone, baseOpts),
+    ]);
 
     document.body.removeChild(wrap);
 
-    // Both canvases are now guaranteed identical size — combine side-by-side
+    // Combine side-by-side cleanly with matching height
     const gap = 100; // pixel gap at scale 5
     const cw = frontCanvas.width;
-    const ch = frontCanvas.height;
+    const ch = Math.max(frontCanvas.height, backCanvas.height);
 
     const combined = document.createElement('canvas');
-    combined.width = cw + gap + cw;
+    combined.width = cw + gap + backCanvas.width;
     combined.height = ch;
 
     const ctx = combined.getContext('2d');
@@ -821,20 +790,20 @@ function IDCard({ member, onReset, showReset = true }) {
   };
 
   return (
-    <div className="space-y-6 w-full">
+    <div ref={containerRef} className="space-y-6 w-full">
       <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: '20px', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
           <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 600 }}>முன்பக்கம் (Front)</p>
-          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: `${Math.round(480 * cardScale)}px`, margin: '0 auto', overflow: 'hidden' }}>
-            <div ref={frontRef} style={{ width: '320px', height: '480px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
+          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: cardScale < 1 ? `${Math.round(484 * cardScale)}px` : 'auto', margin: '0 auto', overflow: 'hidden' }}>
+            <div ref={frontRef} style={{ width: '320px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
               <CardFront member={member} />
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'center' }}>
           <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 600 }}>பின்பக்கம் (Back)</p>
-          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: `${Math.round(480 * cardScale)}px`, margin: '0 auto', overflow: 'hidden' }}>
-            <div ref={backRef} style={{ width: '320px', height: '480px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
+          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: cardScale < 1 ? `${Math.round(484 * cardScale)}px` : 'auto', margin: '0 auto', overflow: 'hidden' }}>
+            <div ref={backRef} style={{ width: '320px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
               <CardBack member={member} />
             </div>
           </div>

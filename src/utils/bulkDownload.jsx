@@ -57,7 +57,10 @@ const captureIDCard = async (frontEl, backEl) => {
   const cloneCard = (src, newId) => {
     const clone = src.cloneNode(true);
     clone.id = newId;
-    clone.style.cssText = "width:320px;height:480px;box-sizing:border-box;overflow:hidden;transform:none;position:relative;opacity:1;display:flex;flex-direction:column;background:#FFFFFF;border-radius:8px;font-family:'Noto Sans Tamil',Catamaran,sans-serif;";
+    clone.style.transform = 'none';
+    clone.style.margin = '0';
+    clone.style.position = 'relative';
+    clone.style.opacity = '1';
     clone.querySelectorAll('*').forEach(el => {
       el.style.transform = 'none';
       el.style.backdropFilter = 'none';
@@ -65,8 +68,14 @@ const captureIDCard = async (frontEl, backEl) => {
     });
     clone.querySelectorAll('img').forEach(img => {
       img.style.opacity = '1';
+      img.style.visibility = 'visible';
       img.crossOrigin = 'anonymous';
     });
+    const wmImg = clone.querySelector('img[alt="watermark"]');
+    if (wmImg && wmImg.parentElement) {
+      wmImg.parentElement.style.transform = 'translate(-50%, -50%)';
+      wmImg.parentElement.style.opacity = '0.04';
+    }
     return clone;
   };
 
@@ -78,6 +87,9 @@ const captureIDCard = async (frontEl, backEl) => {
   await replacePhotosWithCanvas(frontClone, 5);
   await new Promise(r => setTimeout(r, 100));
 
+  const cardW = Math.max(frontClone.offsetWidth || 320, backClone.offsetWidth || 320);
+  const cardH = Math.max(frontClone.offsetHeight || 480, backClone.offsetHeight || 480);
+
   const captureOpts = {
     scale: 5,
     useCORS: true,
@@ -86,17 +98,13 @@ const captureIDCard = async (frontEl, backEl) => {
     logging: false,
     scrollX: 0,
     scrollY: 0,
-    width: 320,
-    height: 480,
+    width: cardW,
+    height: cardH,
     windowWidth: 1200,
     windowHeight: 3000,
     onclone: (doc) => {
-      ['front-clone', 'back-clone'].forEach(id => {
-        const el = doc.getElementById(id);
-        if (!el) return;
-        el.querySelectorAll('*').forEach(node => {
-          node.style.transform = 'none';
-        });
+      doc.querySelectorAll('img').forEach(img => {
+        img.crossOrigin = 'anonymous';
       });
     }
   };
