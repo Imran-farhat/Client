@@ -1,0 +1,1 @@
+const a="tiwtn_swr_",s=(r,e=864e5)=>{try{const n=localStorage.getItem(`${a}${r}`);if(!n)return null;const t=JSON.parse(n);return!t||typeof t!="object"||e&&t.ts&&Date.now()-t.ts>e?null:t.data??null}catch{return null}},c=(r,e)=>{try{localStorage.setItem(`${a}${r}`,JSON.stringify({ts:Date.now(),data:e}))}catch{}};export{s as g,c as s};
