@@ -1,25 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ParticleBackground from '../components/ParticleBackground';
 import OrgLogo from '../components/OrgLogo';
 import HeroCarousel from '../components/HeroCarousel';
+import AnimatedNumber from '../components/AnimatedNumber';
 import { supabase } from '../supabase/client';
+import { getSWRCache, setSWRCache } from '../utils/cache';
 import SEO from '../components/SEO';
-import PageLoader from '../components/PageLoader';
+
+const HOME_COUNT_CACHE_KEY = 'home_member_count';
 
 const STATIC_STATS = [
   { label: 'செயல்பாட்டு ஆண்டுகள்', suffix: '+', staticNum: 6 },
   { label: 'கிளைகள்', suffix: '', staticNum: 38 },
 ];
 
-let cachedMemberCount = null;
-
 function Home() {
-  const [memberCount, setMemberCount] = useState(cachedMemberCount ?? null);
-  const [count, setCount] = useState([0, 0, 0]); // [members, years, branches]
+  const [memberCount, setMemberCount] = useState(() => getSWRCache(HOME_COUNT_CACHE_KEY));
+  const debounceRef = useRef(null);
 
-  // Fetch live member count from Supabase
+  // Fetch live member count from Supabase (stale-while-revalidate)
   useEffect(() => {
+    let mounted = true;
     const fetchCount = async () => {
       try {
         const { count: rawCount, error } = await supabase
@@ -27,85 +29,53 @@ function Home() {
           .select('*', { count: 'exact', head: true });
         if (error) throw error;
         const total = rawCount ?? 0;
-        // Only cache when we have actual members (avoid caching 0 from cold start)
+        if (!mounted) return;
         if (total > 0) {
-          cachedMemberCount = total;
+          setSWRCache(HOME_COUNT_CACHE_KEY, total);
         }
         setMemberCount(total);
       } catch (err) {
         console.error('Error fetching member count:', err);
-        if (cachedMemberCount === null) setMemberCount(0);
+        if (mounted) {
+          setMemberCount((prev) => (prev === null ? 0 : prev));
+        }
       }
     };
     fetchCount();
 
-    // Real-time subscription so count updates as new members register
+    // Debounced real-time subscription so count updates smoothly as new members register
     const sub = supabase
       .channel('home-member-count')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, fetchCount)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(fetchCount, 400);
+      })
       .subscribe();
-    return () => supabase.removeChannel(sub);
+
+    return () => {
+      mounted = false;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      supabase.removeChannel(sub);
+    };
   }, []);
-
-  // Animate static counters immediately on mount
-  useEffect(() => {
-    const staticTargets = [
-      STATIC_STATS[0].staticNum,
-      STATIC_STATS[1].staticNum,
-    ];
-    const duration = 2000;
-    const steps = 60;
-
-    staticTargets.forEach((target, index) => {
-      const countIndex = index + 1; // 1 for years, 2 for branches
-      let current = 0;
-      const increment = target / steps;
-      const interval = duration / steps;
-
-      const timer = setInterval(() => {
-        current += increment;
-        if (current >= target) {
-          current = target;
-          clearInterval(timer);
-        }
-        setCount((prev) => {
-          const next = [...prev];
-          next[countIndex] = Math.floor(current);
-          return next;
-        });
-      }, interval);
-    });
-  }, []);
-
-  // Animate live member count once it is fetched
-  useEffect(() => {
-    if (memberCount === null) return;
-
-    const target = memberCount;
-    let current = 0;
-    const duration = 2000;
-    const steps = 60;
-    const increment = target / steps;
-    const interval = duration / steps;
-
-    const timer = setInterval(() => {
-      current += increment;
-      if (current >= target) {
-        current = target;
-        clearInterval(timer);
-      }
-      setCount((prev) => {
-        const next = [...prev];
-        next[0] = Math.floor(current);
-        return next;
-      });
-    }, interval);
-  }, [memberCount]);
 
   const displayStats = [
-    { num: memberCount === null ? '...' : count[0], label: 'மொத்த உறுப்பினர்கள்', suffix: '', live: true },
-    { num: count[1], label: 'செயல்பாட்டு ஆண்டுகள்', suffix: '+' },
-    { num: count[2], label: 'கிளைகள்', suffix: '' },
+    {
+      label: 'மொத்த உறுப்பினர்கள்',
+      suffix: '',
+      live: true,
+      value: memberCount,
+    },
+    {
+      label: STATIC_STATS[0].label,
+      suffix: STATIC_STATS[0].suffix,
+      value: STATIC_STATS[0].staticNum,
+    },
+    {
+      label: STATIC_STATS[1].label,
+      suffix: STATIC_STATS[1].suffix,
+      value: STATIC_STATS[1].staticNum,
+    },
   ];
 
   return (
@@ -147,7 +117,11 @@ function Home() {
                   boxShadow: 'var(--card-shadow)',
                 }}>
                   <p className="font-display" style={{ fontSize: '2.8rem', color: 'var(--navy)' }}>
-                    {stat.num}
+                    {stat.value === null ? (
+                      <span className="inline-block h-10 w-24 rounded-xl bg-slate-200/70 dark:bg-white/10 animate-pulse align-middle" />
+                    ) : (
+                      <AnimatedNumber value={stat.value} duration={380} />
+                    )}
                     <span style={{ color: 'var(--amber)' }}>{stat.suffix}</span>
                   </p>
                   <p className="mt-2" style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{stat.label}</p>

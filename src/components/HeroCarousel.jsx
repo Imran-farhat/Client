@@ -1,12 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../supabase/client';
+import { getSWRCache, setSWRCache } from '../utils/cache';
+
+const HERO_SLIDES_CACHE_KEY = 'hero_slides';
 
 function HeroCarousel() {
-  const [slides, setSlides] = useState([]);
+  const [slides, setSlides] = useState(() => getSWRCache(HERO_SLIDES_CACHE_KEY) || []);
+  const [loading, setLoading] = useState(() => !getSWRCache(HERO_SLIDES_CACHE_KEY));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
+  const debounceRef = useRef(null);
 
   // Fetch ONLY images explicitly uploaded as CAROUSEL by the Admin.
   const fetchCarouselSlides = useCallback(async () => {
@@ -18,10 +23,14 @@ function HeroCarousel() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setSlides(data || []);
+      const list = data || [];
+      setSlides(list);
+      setSWRCache(HERO_SLIDES_CACHE_KEY, list);
       setCurrentIndex(0);
     } catch (err) {
       console.warn('Hero carousel slide fetch error:', err);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -32,11 +41,13 @@ function HeroCarousel() {
     const channel = supabase
       .channel('home-hero-carousel-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'gallery' }, () => {
-        fetchCarouselSlides();
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(fetchCarouselSlides, 300);
       })
       .subscribe();
 
     return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
       supabase.removeChannel(channel);
     };
   }, [fetchCarouselSlides]);
@@ -81,8 +92,17 @@ function HeroCarousel() {
     setIsPaused(false);
   };
 
-  // If no carousel slides exist, render nothing (no phantom or un-added images)
+  // Show compact skeleton only during cold first-ever fetch when cache is empty
   if (total === 0) {
+    if (loading) {
+      return (
+        <div
+          className="relative overflow-hidden rounded-[24px] sm:rounded-[28px] md:rounded-[36px] border border-[var(--border)] bg-card w-full h-[220px] sm:h-[340px] md:h-[440px] animate-pulse"
+          style={{ boxShadow: 'var(--card-shadow)' }}
+          aria-hidden="true"
+        />
+      );
+    }
     return null;
   }
 
@@ -122,6 +142,8 @@ function HeroCarousel() {
                 style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
                 className="w-full h-auto object-contain block mx-auto md:max-h-[540px]"
                 loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={index === 0 ? 'high' : 'low'}
               />
             </div>
           );

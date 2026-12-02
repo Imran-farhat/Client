@@ -1,16 +1,15 @@
 import { useMemo, useState, useEffect } from 'react';
 import { supabase } from '../supabase/client';
+import { getSWRCache, setSWRCache } from '../utils/cache';
 import SEO from '../components/SEO';
-import PageLoader from '../components/PageLoader';
 
 const categories = ['ALL', 'EVENTS', 'WORKSHOPS'];
-
-let cachedGalleryItems = null;
+const GALLERY_CACHE_KEY = 'gallery_items';
 
 function Gallery() {
   const [filter, setFilter] = useState('ALL');
-  const [galleryItems, setGalleryItems] = useState(cachedGalleryItems || []);
-  const [loading, setLoading] = useState(!cachedGalleryItems);
+  const [galleryItems, setGalleryItems] = useState(() => getSWRCache(GALLERY_CACHE_KEY) || []);
+  const [loading, setLoading] = useState(() => !getSWRCache(GALLERY_CACHE_KEY));
   const [fetchError, setFetchError] = useState(null);
   const [activeAlbum, setActiveAlbum] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -24,14 +23,15 @@ function Gallery() {
         .order('created_at', { ascending: false });
       if (error) throw error;
       const items = data || [];
-      // Only cache non-empty results so a failed/empty fetch doesn't freeze the view
       if (items.length > 0) {
-        cachedGalleryItems = items;
+        setSWRCache(GALLERY_CACHE_KEY, items);
       }
       setGalleryItems(items);
     } catch (err) {
       console.error('Error fetching gallery:', err);
-      setFetchError('படங்களை ஏற்றுவதில் பிழை. மீண்டும் முயலவும். / Failed to load gallery. Please retry.');
+      if (galleryItems.length === 0) {
+        setFetchError('படங்களை ஏற்றுவதில் பிழை. மீண்டும் முயலவும். / Failed to load gallery. Please retry.');
+      }
     } finally {
       setLoading(false);
     }
@@ -187,7 +187,7 @@ function Gallery() {
                 className="group overflow-hidden rounded-[28px] border border-[var(--border)] bg-card text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
                 <div className="relative h-72 overflow-hidden">
-                  <img src={album.images[0].image_url} alt={album.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <img src={album.images[0].image_url} alt={album.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                   
                   {/* Glassmorphism count pill */}
