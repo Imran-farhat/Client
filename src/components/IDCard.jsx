@@ -129,16 +129,16 @@ function CardFront({ member }) {
     <div style={{
       display: 'flex',
       alignItems: 'flex-start',
-      minHeight: '20px',
-      padding: '2.5px 10px',
+      minHeight: '21px',
+      padding: '3px 10px',
       background: bg,
       borderBottom: '0.5px solid #E8EDF3',
       boxSizing: 'border-box'
     }}>
       <div style={{
-        width: '66px',
+        width: '74px',
         flexShrink: 0,
-        fontSize: '9.5px',
+        fontSize: '10.5px',
         fontWeight: '700',
         color: '#333333',
         letterSpacing: '0.3px',
@@ -151,7 +151,7 @@ function CardFront({ member }) {
       <div style={{
         width: '12px',
         flexShrink: 0,
-        fontSize: '11px',
+        fontSize: '12px',
         fontWeight: '700',
         color: '#555555',
         lineHeight: '1.25',
@@ -161,12 +161,12 @@ function CardFront({ member }) {
       <div style={{
         flex: 1,
         minWidth: 0,
-        fontSize: '11.5px',
-        fontWeight: '900',
+        fontSize: '12.5px',
+        fontWeight: '800',
         color: '#000000',
         wordBreak: 'break-word',
         overflowWrap: 'anywhere',
-        lineHeight: '1.25',
+        lineHeight: '1.28',
         textAlign: 'left'
       }}>{value}</div>
     </div>
@@ -190,7 +190,6 @@ function CardFront({ member }) {
       fontFamily: "'Catamaran', 'Noto Sans Tamil', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
-      textRendering: 'optimizeLegibility',
       flexShrink: 0,
       boxSizing: 'border-box'
     }}>
@@ -205,7 +204,7 @@ function CardFront({ member }) {
       <div style={{ background: '#003366', padding: '5px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         <img src={'/logo.png'} alt="TIWTN" style={{ width: '44px', height: '44px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '12px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
+          <div style={{ fontSize: '12px', fontWeight: '800', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
           <div style={{ fontSize: '7.5px', fontWeight: '700', color: '#E0E0E0', letterSpacing: '0.25px', marginTop: '2px' }}>WELDING PROFESSIONALS WELFARE ASSOCIATION</div>
         </div>
       </div>
@@ -310,7 +309,7 @@ function CardFront({ member }) {
           <div style={{
             fontFamily: 'Courier Prime, Courier New, monospace',
             fontSize: '12px',
-            fontWeight: '900',
+            fontWeight: '800',
             color: '#000000',
             letterSpacing: '1.8px'
           }}>
@@ -345,7 +344,7 @@ function CardFront({ member }) {
               }}
             />
             <div style={{ borderTop: '1.5px solid #000000', width: '100%', marginBottom: '2px' }} />
-            <div style={{ fontSize: '9px', fontWeight: '900', color: '#000000', lineHeight: '1.18' }}>{auth.nameTamil}</div>
+            <div style={{ fontSize: '9px', fontWeight: '800', color: '#000000', lineHeight: '1.18' }}>{auth.nameTamil}</div>
             <div style={{ fontSize: '7.5px', fontWeight: '800', color: '#000000', lineHeight: '1.18' }}>{auth.role}</div>
             <div style={{ fontSize: '7.5px', fontWeight: '800', color: '#000000', lineHeight: '1.18' }}>{auth.roleEn}</div>
           </div>
@@ -381,7 +380,6 @@ function CardBack({ member }) {
       fontFamily: "'Catamaran', 'Noto Sans Tamil', sans-serif",
       WebkitFontSmoothing: 'antialiased',
       MozOsxFontSmoothing: 'grayscale',
-      textRendering: 'optimizeLegibility',
       flexShrink: 0,
       boxSizing: 'border-box'
     }}>
@@ -396,7 +394,7 @@ function CardBack({ member }) {
       <div style={{ background: '#003366', padding: '5px 8px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         <img src={'/logo.png'} alt="TIWTN" style={{ width: '44px', height: '44px', borderRadius: '50%', border: '1.5px solid #FF6B00', flexShrink: 0 }} onError={(e) => { e.target.style.display = 'none'; }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '12px', fontWeight: '900', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
+          <div style={{ fontSize: '12px', fontWeight: '800', color: '#FFFFFF', lineHeight: '1.22' }}>தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம்</div>
           <div style={{ fontSize: '7.5px', fontWeight: '700', color: '#E0E0E0', letterSpacing: '0.25px', marginTop: '2px' }}>WELDING PROFESSIONALS WELFARE ASSOCIATION</div>
         </div>
       </div>
@@ -422,7 +420,7 @@ function CardBack({ member }) {
           }}>அலுவல முகவரி / OFFICE ADDRESS</div>
           <div style={{
             fontSize: '11px',
-            fontWeight: '900',
+            fontWeight: '800',
             color: '#000000',
             lineHeight: '1.28'
           }}>
@@ -444,7 +442,7 @@ function CardBack({ member }) {
           }}>இணைந்த தேதி / DATE OF JOINED</div>
           <div style={{
             fontSize: '11.5px',
-            fontWeight: '900',
+            fontWeight: '800',
             color: '#000000',
             lineHeight: '1.25'
           }}>{member.joiningDate || member.joinDate || '-'}</div>
@@ -463,7 +461,7 @@ function CardBack({ member }) {
             }}>வாரிசுதாரர் / NOMINEE</div>
             <div style={{
               fontSize: '11.5px',
-              fontWeight: '900',
+              fontWeight: '800',
               color: '#000000',
               lineHeight: '1.25',
               wordBreak: 'break-word'
@@ -480,7 +478,7 @@ function CardBack({ member }) {
             }}>இரத்த பிரிவு / BLOOD</div>
             <div style={{
               fontSize: '11.5px',
-              fontWeight: '900',
+              fontWeight: '800',
               color: '#000000',
               lineHeight: '1.25'
             }}>{member.bloodGroup || '-'}</div>
@@ -500,7 +498,7 @@ function CardBack({ member }) {
           <div style={{
             fontFamily: 'Courier Prime, Courier New, monospace',
             fontSize: '12px',
-            fontWeight: '900',
+            fontWeight: '800',
             color: '#000000',
             letterSpacing: '1.8px'
           }}>{member.aadhaar || member.aadhar || '-'}</div>
@@ -518,11 +516,11 @@ function CardBack({ member }) {
           }}>தொடர்பு எண் / CONTACT NO</div>
           <div style={{
             fontSize: '11.5px',
-            fontWeight: '900',
+            fontWeight: '800',
             color: '#000000',
             lineHeight: '1.25'
           }}>
-            +91 98765 43210, +91 86085 08342
+            +91 98411 40291, +91 86085 08342
           </div>
         </div>
 
