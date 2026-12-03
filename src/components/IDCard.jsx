@@ -113,7 +113,7 @@ function DarkSignature({ src, alt, style }) {
   return <img src={blackSign} alt={alt} style={style} crossOrigin="anonymous" />;
 }
 
-function CardFront({ member }) {
+function CardFront({ member, syncedHeight, innerRef }) {
   const memberPhoto = getPhotoSrc(member);
 
   const fields = [
@@ -126,7 +126,7 @@ function CardFront({ member }) {
   ];
 
   const fieldRow = (label, value, bg) => (
-    <div style={{
+    <div key={label} style={{
       display: 'flex',
       alignItems: 'flex-start',
       minHeight: '22px',
@@ -174,9 +174,10 @@ function CardFront({ member }) {
   );
 
   return (
-    <div id="id-card-front" style={{
+    <div id="id-card-front" ref={innerRef} style={{
       width: '320px',
-      minHeight: '480px',
+      minHeight: syncedHeight ? `${syncedHeight}px` : '480px',
+      height: syncedHeight ? `${syncedHeight}px` : 'auto',
       display: 'flex',
       flexDirection: 'column',
       position: 'relative',
@@ -197,7 +198,7 @@ function CardFront({ member }) {
       {/* Top tricolor */}
       <div style={{ display: 'flex', height: '6px', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
-        <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
+        <div style={{ flex: 1, background: '#FFFFFF', borderBottom: '0.5px solid #D1D5DB' }} />
         <div style={{ flex: 1, background: '#008000' }} />
       </div>
 
@@ -355,18 +356,19 @@ function CardFront({ member }) {
       {/* Bottom tricolor */}
       <div style={{ display: 'flex', height: '6px', width: '100%', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
-        <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
+        <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #D1D5DB' }} />
         <div style={{ flex: 1, background: '#008000' }} />
       </div>
     </div>
   );
 }
 
-function CardBack({ member }) {
+function CardBack({ member, syncedHeight, innerRef }) {
   return (
-    <div id="id-card-back" style={{
+    <div id="id-card-back" ref={innerRef} style={{
       width: '320px',
-      minHeight: '480px',
+      minHeight: syncedHeight ? `${syncedHeight}px` : '480px',
+      height: syncedHeight ? `${syncedHeight}px` : 'auto',
       display: 'flex',
       flexDirection: 'column',
       position: 'relative',
@@ -387,7 +389,7 @@ function CardBack({ member }) {
       {/* 1. Tricolor top */}
       <div style={{ display: 'flex', height: '6px', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
-        <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
+        <div style={{ flex: 1, background: '#FFFFFF', borderBottom: '0.5px solid #D1D5DB' }} />
         <div style={{ flex: 1, background: '#008000' }} />
       </div>
 
@@ -404,7 +406,7 @@ function CardBack({ member }) {
       <div style={{ background: '#FF6B00', height: '4px', flexShrink: 0 }} />
 
       {/* 4. Content body */}
-      <div style={{ padding: '7px 8px 7px 12px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', position: 'relative' }}>
+      <div style={{ padding: '7px 10px 7px 12px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', position: 'relative' }}>
 
         {/* Office address */}
         <div style={{
@@ -450,7 +452,7 @@ function CardBack({ member }) {
         </div>
 
         {/* Nominee + blood row */}
-        <div style={{ display: 'flex', gap: '10px', borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
+        <div style={{ display: 'flex', gap: '8px', borderBottom: '0.5px solid #E0E0E0', padding: '4px 0' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{
               fontSize: '9.5px',
@@ -468,7 +470,7 @@ function CardBack({ member }) {
               wordBreak: 'break-word'
             }}>{member.nomineeName || '-'}</div>
           </div>
-          <div style={{ width: '112px', flexShrink: 0 }}>
+          <div style={{ width: '115px', flexShrink: 0 }}>
             <div style={{
               fontSize: '9.5px',
               fontWeight: '700',
@@ -545,7 +547,7 @@ function CardBack({ member }) {
       {/* 5. Tricolor bottom — flow, last child */}
       <div style={{ display: 'flex', height: '6px', width: '100%', marginTop: 'auto', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
-        <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #DDD', borderBottom: '0.5px solid #DDD' }} />
+        <div style={{ flex: 1, background: '#FFFFFF', borderTop: '0.5px solid #D1D5DB' }} />
         <div style={{ flex: 1, background: '#008000' }} />
       </div>
     </div>
@@ -554,27 +556,57 @@ function CardBack({ member }) {
 
 function IDCard({ member, onReset, showReset = true }) {
   const containerRef = useRef(null);
-  const frontRef = useRef(null);
-  const backRef = useRef(null);
+  const frontCardRef = useRef(null);
+  const backCardRef = useRef(null);
   const [cardScale, setCardScale] = useState(1);
+  const [isNarrow, setIsNarrow] = useState(false);
+  const [syncedHeight, setSyncedHeight] = useState(480);
+
+  // Measure natural border-box height (including 1px top + 1px bottom border)
+  const measureNaturalHeight = (el) => {
+    if (!el) return 480;
+    const prevHeight = el.style.height;
+    const prevMinHeight = el.style.minHeight;
+    el.style.height = 'auto';
+    el.style.minHeight = '0px';
+    const measured = Math.max(el.offsetHeight, el.scrollHeight + 2);
+    el.style.height = prevHeight;
+    el.style.minHeight = prevMinHeight;
+    return measured;
+  };
 
   useEffect(() => {
-    const updateScale = () => {
+    let cancelled = false;
+    const updateMetrics = () => {
+      if (cancelled) return;
       const containerW = containerRef.current?.clientWidth || window.innerWidth;
-      setCardScale(containerW < 320 ? Math.max(0.7, containerW / 320) : 1);
+      const nextScale = containerW < 320 ? Math.min(1, Math.max(0.5, (containerW - 4) / 320)) : 1;
+      setCardScale(nextScale);
+      setIsNarrow(containerW < 480);
+
+      // Measure natural un-constrained height of both cards to lock identical height
+      if (frontCardRef.current && backCardRef.current) {
+        const frontH = measureNaturalHeight(frontCardRef.current);
+        const backH = measureNaturalHeight(backCardRef.current);
+        const targetH = Math.max(480, frontH, backH);
+        setSyncedHeight((prev) => (prev !== targetH ? targetH : prev));
+      }
     };
-    updateScale();
+
+    updateMetrics();
+    document.fonts?.ready?.then(updateMetrics);
     let ro;
     if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-      ro = new ResizeObserver(updateScale);
+      ro = new ResizeObserver(updateMetrics);
       ro.observe(containerRef.current);
     }
-    window.addEventListener('resize', updateScale);
+    window.addEventListener('resize', updateMetrics);
     return () => {
+      cancelled = true;
       if (ro) ro.disconnect();
-      window.removeEventListener('resize', updateScale);
+      window.removeEventListener('resize', updateMetrics);
     };
-  }, []);
+  }, [member]);
 
   // Pre-draws photo images as canvas elements (correct cover crop) before html2canvas
   // scale must match the html2canvas scale option so the canvas is drawn at full resolution
@@ -653,6 +685,17 @@ function IDCard({ member, onReset, showReset = true }) {
     return clone;
   };
 
+  const waitForImages = async (container) => {
+    const imgs = Array.from(container.querySelectorAll('img'));
+    await Promise.all(imgs.map((img) => {
+      if (img.complete) return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+      return new Promise((resolve) => {
+        img.onload = () => (img.decode ? img.decode().then(resolve).catch(resolve) : resolve());
+        img.onerror = resolve;
+      });
+    }));
+  };
+
   const downloadCard = async () => {
     const wrap = document.createElement('div');
     wrap.style.cssText = `
@@ -671,10 +714,14 @@ function IDCard({ member, onReset, showReset = true }) {
 
     await document.fonts.ready;
     await replacePhotosWithCanvas(clone, 5);
+    await waitForImages(clone);
     await new Promise(r => setTimeout(r, 50));
 
-    const captureW = clone.offsetWidth || 320;
-    const captureH = clone.offsetHeight || 480;
+    const captureW = 320;
+    const captureH = Math.max(480, syncedHeight, measureNaturalHeight(clone));
+    clone.style.width = `${captureW}px`;
+    clone.style.minHeight = `${captureH}px`;
+    clone.style.height = `${captureH}px`;
 
     const canvas = await html2canvas(clone, {
       scale: 5,
@@ -731,10 +778,23 @@ function IDCard({ member, onReset, showReset = true }) {
 
     await document.fonts.ready;
     await replacePhotosWithCanvas(frontClone, 5);
+    await Promise.all([waitForImages(frontClone), waitForImages(backClone)]);
     await new Promise(r => setTimeout(r, 50));
 
-    const cardW = Math.max(frontClone.offsetWidth || 320, backClone.offsetWidth || 320);
-    const cardH = Math.max(frontClone.offsetHeight || 480, backClone.offsetHeight || 480);
+    // Enforce exact identical dimensions on both front and back clones
+    const cardW = 320;
+    const cardH = Math.max(
+      480,
+      syncedHeight,
+      measureNaturalHeight(frontClone),
+      measureNaturalHeight(backClone)
+    );
+    frontClone.style.width = `${cardW}px`;
+    frontClone.style.minHeight = `${cardH}px`;
+    frontClone.style.height = `${cardH}px`;
+    backClone.style.width = `${cardW}px`;
+    backClone.style.minHeight = `${cardH}px`;
+    backClone.style.height = `${cardH}px`;
 
     const baseOpts = {
       scale: 5,
@@ -763,7 +823,7 @@ function IDCard({ member, onReset, showReset = true }) {
 
     document.body.removeChild(wrap);
 
-    // Combine side-by-side cleanly with matching height
+    // Combine side-by-side cleanly with guaranteed identical dimensions
     const gap = 100; // pixel gap at scale 5
     const cw = frontCanvas.width;
     const ch = Math.max(frontCanvas.height, backCanvas.height);
@@ -786,36 +846,39 @@ function IDCard({ member, onReset, showReset = true }) {
     document.body.removeChild(link);
   };
 
+  const scaledW = Math.round(320 * cardScale);
+  const scaledH = Math.round(syncedHeight * cardScale);
+
   return (
     <div ref={containerRef} className="space-y-6 w-full">
       <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: '20px', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
           <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 600 }}>முன்பக்கம் (Front)</p>
-          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: cardScale < 1 ? `${Math.round(484 * cardScale)}px` : 'auto', margin: '0 auto', overflow: 'hidden' }}>
-            <div ref={frontRef} style={{ width: '320px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
-              <CardFront member={member} />
+          <div style={{ width: `${scaledW}px`, height: `${scaledH}px`, margin: '0 auto', overflow: 'hidden' }}>
+            <div style={{ width: '320px', height: `${syncedHeight}px`, transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
+              <CardFront member={member} syncedHeight={syncedHeight} innerRef={frontCardRef} />
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'center' }}>
           <p style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 600 }}>பின்பக்கம் (Back)</p>
-          <div style={{ width: `${Math.round(320 * cardScale)}px`, height: cardScale < 1 ? `${Math.round(484 * cardScale)}px` : 'auto', margin: '0 auto', overflow: 'hidden' }}>
-            <div ref={backRef} style={{ width: '320px', transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
-              <CardBack member={member} />
+          <div style={{ width: `${scaledW}px`, height: `${scaledH}px`, margin: '0 auto', overflow: 'hidden' }}>
+            <div style={{ width: '320px', height: `${syncedHeight}px`, transform: cardScale < 1 ? `scale(${cardScale})` : 'none', transformOrigin: 'top left' }}>
+              <CardBack member={member} syncedHeight={syncedHeight} innerRef={backCardRef} />
             </div>
           </div>
         </div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' }}>
-        <button type="button" onClick={downloadCard} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: 'none', background: '#FF6B00', color: '#000000', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '210px', width: cardScale < 1 ? '100%' : 'auto' }}>
+        <button type="button" onClick={downloadCard} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: 'none', background: '#FF6B00', color: '#000000', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '210px', width: isNarrow ? '100%' : 'auto' }}>
           அட்டை பதிவிறக்கு / Download Front
         </button>
-        <button type="button" onClick={downloadBoth} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #FF6B00', background: '#FFFFFF', color: '#FF6B00', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '220px', width: cardScale < 1 ? '100%' : 'auto' }}>
+        <button type="button" onClick={downloadBoth} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #FF6B00', background: '#FFFFFF', color: '#FF6B00', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '220px', width: isNarrow ? '100%' : 'auto' }}>
           இரு பக்கமும் பதிவிறக்கு / Download Both Sides
         </button>
         {showReset && (
-          <button type="button" onClick={onReset} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #CCCCCC', background: '#FFFFFF', color: '#003366', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '200px', width: cardScale < 1 ? '100%' : 'auto' }}>
+          <button type="button" onClick={onReset} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #CCCCCC', background: '#FFFFFF', color: '#003366', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '200px', width: isNarrow ? '100%' : 'auto' }}>
             மேலும் ஒருவரை பதிவு / Register Another
           </button>
         )}

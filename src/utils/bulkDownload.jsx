@@ -84,11 +84,34 @@ const captureIDCard = async (frontEl, backEl) => {
   wrap.appendChild(frontClone);
   wrap.appendChild(backClone);
 
+  await document.fonts?.ready;
   await replacePhotosWithCanvas(frontClone, 5);
+  await Promise.all([frontClone, backClone].flatMap(c =>
+    Array.from(c.querySelectorAll('img')).map((img) =>
+      img.complete ? (img.decode ? img.decode().catch(() => {}) : Promise.resolve()) : new Promise((res) => { img.onload = res; img.onerror = res; })
+    )
+  ));
   await new Promise(r => setTimeout(r, 100));
 
-  const cardW = Math.max(frontClone.offsetWidth || 320, backClone.offsetWidth || 320);
-  const cardH = Math.max(frontClone.offsetHeight || 480, backClone.offsetHeight || 480);
+  const measureCloneHeight = (el) => {
+    const prevH = el.style.height;
+    const prevMinH = el.style.minHeight;
+    el.style.height = 'auto';
+    el.style.minHeight = '0px';
+    const h = Math.max(el.offsetHeight, el.scrollHeight + 2);
+    el.style.height = prevH;
+    el.style.minHeight = prevMinH;
+    return h;
+  };
+
+  const cardW = 320;
+  const cardH = Math.max(480, measureCloneHeight(frontClone), measureCloneHeight(backClone));
+  frontClone.style.width = `${cardW}px`;
+  frontClone.style.minHeight = `${cardH}px`;
+  frontClone.style.height = `${cardH}px`;
+  backClone.style.width = `${cardW}px`;
+  backClone.style.minHeight = `${cardH}px`;
+  backClone.style.height = `${cardH}px`;
 
   const captureOpts = {
     scale: 5,
@@ -109,14 +132,16 @@ const captureIDCard = async (frontEl, backEl) => {
     }
   };
 
-  const frontCanvas = await html2canvas(frontClone, captureOpts);
-  const backCanvas = await html2canvas(backClone, captureOpts);
+  const [frontCanvas, backCanvas] = await Promise.all([
+    html2canvas(frontClone, captureOpts),
+    html2canvas(backClone, captureOpts),
+  ]);
   document.body.removeChild(wrap);
 
   const combined = document.createElement('canvas');
   const gap = 100;
-  combined.width = frontCanvas.width + gap + frontCanvas.width;
-  combined.height = frontCanvas.height;
+  combined.width = frontCanvas.width + gap + backCanvas.width;
+  combined.height = Math.max(frontCanvas.height, backCanvas.height);
   const ctx = combined.getContext('2d');
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, combined.width, combined.height);
