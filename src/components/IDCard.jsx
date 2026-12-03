@@ -3,6 +3,32 @@ import html2canvas from 'html2canvas';
 import balajiSign from '../assets/balaji_clean.png';
 import idhreesSign from '../assets/idhrees_clean.png';
 
+const CARD_BASE_WIDTH = 320;
+const CARD_MIN_HEIGHT = 480;
+const CARD_EXPORT_SCALE = 5;
+
+const getCardShellStyle = (syncedHeight) => ({
+  width: `${CARD_BASE_WIDTH}px`,
+  minHeight: syncedHeight ? `${syncedHeight}px` : `${CARD_MIN_HEIGHT}px`,
+  height: syncedHeight ? `${syncedHeight}px` : 'auto',
+  display: 'flex',
+  flexDirection: 'column',
+  position: 'relative',
+  overflow: 'hidden',
+  background: '#FFFFFF',
+  color: '#000000',
+  borderRadius: '8px',
+  borderLeft: '7px solid #FF6600',
+  borderRight: '1px solid #CCCCCC',
+  borderTop: '1px solid #CCCCCC',
+  borderBottom: '1px solid #CCCCCC',
+  fontFamily: "'Noto Sans Tamil', 'DM Sans', sans-serif",
+  WebkitFontSmoothing: 'antialiased',
+  MozOsxFontSmoothing: 'grayscale',
+  flexShrink: 0,
+  boxSizing: 'border-box',
+});
+
 const getPhotoSrc = (data) =>
   data?.photo_url ||
   data?.photo_base64 ||
@@ -174,27 +200,7 @@ function CardFront({ member, syncedHeight, innerRef }) {
   );
 
   return (
-    <div id="id-card-front" ref={innerRef} style={{
-      width: '320px',
-      minHeight: syncedHeight ? `${syncedHeight}px` : '480px',
-      height: syncedHeight ? `${syncedHeight}px` : 'auto',
-      display: 'flex',
-      flexDirection: 'column',
-      position: 'relative',
-      overflow: 'hidden',
-      background: '#FFFFFF',
-      color: '#000000',
-      borderRadius: '8px',
-      borderLeft: '7px solid #FF6600',
-      borderRight: '1px solid #CCCCCC',
-      borderTop: '1px solid #CCCCCC',
-      borderBottom: '1px solid #CCCCCC',
-      fontFamily: "'Noto Sans Tamil', 'DM Sans', sans-serif",
-      WebkitFontSmoothing: 'antialiased',
-      MozOsxFontSmoothing: 'grayscale',
-      flexShrink: 0,
-      boxSizing: 'border-box'
-    }}>
+    <div id="id-card-front" ref={innerRef} style={getCardShellStyle(syncedHeight)}>
       {/* Top tricolor */}
       <div style={{ display: 'flex', height: '6px', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
@@ -365,27 +371,7 @@ function CardFront({ member, syncedHeight, innerRef }) {
 
 function CardBack({ member, syncedHeight, innerRef }) {
   return (
-    <div id="id-card-back" ref={innerRef} style={{
-      width: '320px',
-      minHeight: syncedHeight ? `${syncedHeight}px` : '480px',
-      height: syncedHeight ? `${syncedHeight}px` : 'auto',
-      display: 'flex',
-      flexDirection: 'column',
-      position: 'relative',
-      overflow: 'hidden',
-      background: '#FFFFFF',
-      color: '#000000',
-      borderRadius: '8px',
-      borderLeft: '7px solid #FF6600',
-      borderRight: '1px solid #CCCCCC',
-      borderTop: '1px solid #CCCCCC',
-      borderBottom: '1px solid #CCCCCC',
-      fontFamily: "'Noto Sans Tamil', 'DM Sans', sans-serif",
-      WebkitFontSmoothing: 'antialiased',
-      MozOsxFontSmoothing: 'grayscale',
-      flexShrink: 0,
-      boxSizing: 'border-box'
-    }}>
+    <div id="id-card-back" ref={innerRef} style={getCardShellStyle(syncedHeight)}>
       {/* 1. Tricolor top */}
       <div style={{ display: 'flex', height: '6px', flexShrink: 0 }}>
         <div style={{ flex: 1, background: '#FF6600' }} />
@@ -661,13 +647,15 @@ function IDCard({ member, onReset, showReset = true }) {
     const src = document.getElementById(id);
     const clone = src.cloneNode(true);
     clone.id = cloneId;
-    // Preserve ALL exact inline styles (borderLeft orange bar, borderRadius, borders, fonts)
+    // Preserve ALL exact inline styles (borderLeft orange bar, borderRadius, borders, fonts, stamp rotation)
     clone.style.transform = 'none';
     clone.style.margin = '0';
     clone.style.position = 'relative';
     clone.style.opacity = '1';
+    clone.style.boxSizing = 'border-box';
+    clone.style.flexShrink = '0';
+    clone.style.overflow = 'hidden';
     clone.querySelectorAll('*').forEach(el => {
-      el.style.transform = 'none';
       el.style.backdropFilter = 'none';
       el.style.webkitBackdropFilter = 'none';
     });
@@ -696,141 +684,142 @@ function IDCard({ member, onReset, showReset = true }) {
     }));
   };
 
-  const downloadCard = async () => {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = `
+  const normalizeCanvasDimensions = (srcCanvas, targetW, targetH) => {
+    if (srcCanvas.width === targetW && srcCanvas.height === targetH) return srcCanvas;
+    const out = document.createElement('canvas');
+    out.width = targetW;
+    out.height = targetH;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(srcCanvas, 0, 0, targetW, targetH);
+    return out;
+  };
+
+  const renderCardToCanvas = async (clone, cardW, cardH) => {
+    const host = document.createElement('div');
+    host.style.cssText = `
       position:fixed;
       left:-99999px;
       top:0;
-      width:320px;
+      width:${cardW}px;
+      height:${cardH}px;
+      margin:0;
+      padding:0;
+      border:0;
+      z-index:-999;
+      pointer-events:none;
+      background:#FFFFFF;
+      box-sizing:border-box;
+      overflow:hidden;
+    `;
+    clone.style.width = `${cardW}px`;
+    clone.style.minHeight = `${cardH}px`;
+    clone.style.height = `${cardH}px`;
+    host.appendChild(clone);
+    document.body.appendChild(host);
+
+    try {
+      const rawCanvas = await html2canvas(clone, {
+        scale: CARD_EXPORT_SCALE,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#FFFFFF',
+        logging: false,
+        x: 0,
+        y: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width: cardW,
+        height: cardH,
+        windowWidth: 1200,
+        windowHeight: 3000,
+        imageTimeout: 15000,
+        onclone: (doc) => {
+          doc.querySelectorAll('img').forEach(img => {
+            img.crossOrigin = 'anonymous';
+          });
+        }
+      });
+      return normalizeCanvasDimensions(
+        rawCanvas,
+        cardW * CARD_EXPORT_SCALE,
+        cardH * CARD_EXPORT_SCALE
+      );
+    } finally {
+      document.body.removeChild(host);
+    }
+  };
+
+  // Single shared exporter so Front and Back NEVER compute dimensions or render differently
+  const exportBothSidesCanvases = async () => {
+    const measureWrap = document.createElement('div');
+    measureWrap.style.cssText = `
+      position:fixed;
+      left:-99999px;
+      top:0;
+      width:${CARD_BASE_WIDTH}px;
+      margin:0;
+      padding:0;
       z-index:-999;
       pointer-events:none;
       background:#FFFFFF;
     `;
-    document.body.appendChild(wrap);
+    document.body.appendChild(measureWrap);
 
-    const clone = prepareCardClone('id-card-front', 'dl-front-clone');
-    wrap.appendChild(clone);
+    const frontClone = prepareCardClone('id-card-front', 'id-card-front-clone');
+    const backClone = prepareCardClone('id-card-back', 'id-card-back-clone');
+    measureWrap.appendChild(frontClone);
+    measureWrap.appendChild(backClone);
 
-    await document.fonts.ready;
-    await replacePhotosWithCanvas(clone, 5);
-    await waitForImages(clone);
-    await new Promise(r => setTimeout(r, 50));
+    let sharedH;
+    try {
+      await document.fonts.ready;
+      await replacePhotosWithCanvas(frontClone, CARD_EXPORT_SCALE);
+      await Promise.all([waitForImages(frontClone), waitForImages(backClone)]);
+      await new Promise(r => setTimeout(r, 50));
 
-    const captureW = 320;
-    const captureH = Math.max(480, syncedHeight, measureNaturalHeight(clone));
-    clone.style.width = `${captureW}px`;
-    clone.style.minHeight = `${captureH}px`;
-    clone.style.height = `${captureH}px`;
+      sharedH = Math.max(
+        CARD_MIN_HEIGHT,
+        syncedHeight,
+        measureNaturalHeight(frontClone),
+        measureNaturalHeight(backClone)
+      );
+    } finally {
+      document.body.removeChild(measureWrap);
+    }
 
-    const canvas = await html2canvas(clone, {
-      scale: 5,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#FFFFFF',
-      logging: false,
-      scrollX: 0,
-      scrollY: 0,
-      width: captureW,
-      height: captureH,
-      windowWidth: 1200,
-      windowHeight: 3000,
-      imageTimeout: 15000,
-      onclone: (doc) => {
-        doc.querySelectorAll('img').forEach(img => {
-          img.crossOrigin = 'anonymous';
-        });
-      }
-    });
+    const frontCanvas = await renderCardToCanvas(frontClone, CARD_BASE_WIDTH, sharedH);
+    const backCanvas = await renderCardToCanvas(backClone, CARD_BASE_WIDTH, sharedH);
 
-    document.body.removeChild(wrap);
+    return { frontCanvas, backCanvas, cardWidth: CARD_BASE_WIDTH, cardHeight: sharedH };
+  };
 
+  const triggerPngDownload = (canvas, filename) => {
     const link = document.createElement('a');
-    link.download = `TIWTN_${member.fullName}_IDCard.png`;
+    link.download = filename;
     link.href = canvas.toDataURL('image/png', 1.0);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
+  const downloadCard = async () => {
+    const { frontCanvas } = await exportBothSidesCanvases();
+    triggerPngDownload(frontCanvas, `TIWTN_${member.fullName}_IDCard.png`);
+  };
+
   const downloadBoth = async () => {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = `
-      position:fixed;
-      left:-99999px;
-      top:0;
-      width:700px;
-      z-index:-999;
-      pointer-events:none;
-      background:#FFFFFF;
-      display:flex;
-      flex-direction:row;
-      align-items:flex-start;
-      gap:20px;
-      padding:20px;
-    `;
-    document.body.appendChild(wrap);
+    const { frontCanvas, backCanvas } = await exportBothSidesCanvases();
 
-    const frontClone = prepareCardClone('id-card-front', 'id-card-front-clone');
-    const backClone = prepareCardClone('id-card-back', 'id-card-back-clone');
-    wrap.appendChild(frontClone);
-    wrap.appendChild(backClone);
-
-    await document.fonts.ready;
-    await replacePhotosWithCanvas(frontClone, 5);
-    await Promise.all([waitForImages(frontClone), waitForImages(backClone)]);
-    await new Promise(r => setTimeout(r, 50));
-
-    // Enforce exact identical dimensions on both front and back clones
-    const cardW = 320;
-    const cardH = Math.max(
-      480,
-      syncedHeight,
-      measureNaturalHeight(frontClone),
-      measureNaturalHeight(backClone)
-    );
-    frontClone.style.width = `${cardW}px`;
-    frontClone.style.minHeight = `${cardH}px`;
-    frontClone.style.height = `${cardH}px`;
-    backClone.style.width = `${cardW}px`;
-    backClone.style.minHeight = `${cardH}px`;
-    backClone.style.height = `${cardH}px`;
-
-    const baseOpts = {
-      scale: 5,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#FFFFFF',
-      logging: false,
-      scrollX: 0,
-      scrollY: 0,
-      width: cardW,
-      height: cardH,
-      windowWidth: 1200,
-      windowHeight: 3000,
-      imageTimeout: 15000,
-      onclone: (doc) => {
-        doc.querySelectorAll('img').forEach(img => {
-          img.crossOrigin = 'anonymous';
-        });
-      }
-    };
-
-    const [frontCanvas, backCanvas] = await Promise.all([
-      html2canvas(frontClone, baseOpts),
-      html2canvas(backClone, baseOpts),
-    ]);
-
-    document.body.removeChild(wrap);
-
-    // Combine side-by-side cleanly with guaranteed identical dimensions
+    // Combine side-by-side cleanly with verified identical front/back dimensions
     const gap = 100; // pixel gap at scale 5
     const cw = frontCanvas.width;
-    const ch = Math.max(frontCanvas.height, backCanvas.height);
+    const ch = frontCanvas.height;
 
     const combined = document.createElement('canvas');
     combined.width = cw + gap + backCanvas.width;
-    combined.height = ch;
+    combined.height = Math.max(ch, backCanvas.height);
 
     const ctx = combined.getContext('2d');
     ctx.fillStyle = '#FFFFFF';
@@ -838,12 +827,7 @@ function IDCard({ member, onReset, showReset = true }) {
     ctx.drawImage(frontCanvas, 0, 0);
     ctx.drawImage(backCanvas, cw + gap, 0);
 
-    const link = document.createElement('a');
-    link.download = `TIWTN_${member.fullName}_IDCard_BothSides.png`;
-    link.href = combined.toDataURL('image/png', 1.0);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    triggerPngDownload(combined, `TIWTN_${member.fullName}_IDCard_BothSides.png`);
   };
 
   const scaledW = Math.round(320 * cardScale);

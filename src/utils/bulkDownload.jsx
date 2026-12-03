@@ -49,9 +49,13 @@ const replacePhotosWithCanvas = async (container, scale = 5) => {
   })));
 };
 
+const CARD_BASE_WIDTH = 320;
+const CARD_MIN_HEIGHT = 480;
+const CARD_EXPORT_SCALE = 5;
+
 const captureIDCard = async (frontEl, backEl) => {
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'position:fixed;left:-99999px;top:0;width:700px;z-index:-999;pointer-events:none;background:#FFFFFF;display:flex;flex-direction:row;gap:20px;padding:20px;';
+  wrap.style.cssText = `position:fixed;left:-99999px;top:0;width:${CARD_BASE_WIDTH}px;margin:0;padding:0;z-index:-999;pointer-events:none;background:#FFFFFF;`;
   document.body.appendChild(wrap);
 
   const cloneCard = (src, newId) => {
@@ -61,8 +65,10 @@ const captureIDCard = async (frontEl, backEl) => {
     clone.style.margin = '0';
     clone.style.position = 'relative';
     clone.style.opacity = '1';
+    clone.style.boxSizing = 'border-box';
+    clone.style.flexShrink = '0';
+    clone.style.overflow = 'hidden';
     clone.querySelectorAll('*').forEach(el => {
-      el.style.transform = 'none';
       el.style.backdropFilter = 'none';
       el.style.webkitBackdropFilter = 'none';
     });
@@ -84,59 +90,80 @@ const captureIDCard = async (frontEl, backEl) => {
   wrap.appendChild(frontClone);
   wrap.appendChild(backClone);
 
-  await document.fonts?.ready;
-  await replacePhotosWithCanvas(frontClone, 5);
-  await Promise.all([frontClone, backClone].flatMap(c =>
-    Array.from(c.querySelectorAll('img')).map((img) =>
-      img.complete ? (img.decode ? img.decode().catch(() => {}) : Promise.resolve()) : new Promise((res) => { img.onload = res; img.onerror = res; })
-    )
-  ));
-  await new Promise(r => setTimeout(r, 100));
+  let cardH;
+  try {
+    await document.fonts?.ready;
+    await replacePhotosWithCanvas(frontClone, CARD_EXPORT_SCALE);
+    await Promise.all([frontClone, backClone].flatMap(c =>
+      Array.from(c.querySelectorAll('img')).map((img) =>
+        img.complete ? (img.decode ? img.decode().catch(() => {}) : Promise.resolve()) : new Promise((res) => { img.onload = res; img.onerror = res; })
+      )
+    ));
+    await new Promise(r => setTimeout(r, 100));
 
-  const measureCloneHeight = (el) => {
-    const prevH = el.style.height;
-    const prevMinH = el.style.minHeight;
-    el.style.height = 'auto';
-    el.style.minHeight = '0px';
-    const h = Math.max(el.offsetHeight, el.scrollHeight + 2);
-    el.style.height = prevH;
-    el.style.minHeight = prevMinH;
-    return h;
-  };
+    const measureCloneHeight = (el) => {
+      const prevH = el.style.height;
+      const prevMinH = el.style.minHeight;
+      el.style.height = 'auto';
+      el.style.minHeight = '0px';
+      const h = Math.max(el.offsetHeight, el.scrollHeight + 2);
+      el.style.height = prevH;
+      el.style.minHeight = prevMinH;
+      return h;
+    };
 
-  const cardW = 320;
-  const cardH = Math.max(480, measureCloneHeight(frontClone), measureCloneHeight(backClone));
-  frontClone.style.width = `${cardW}px`;
-  frontClone.style.minHeight = `${cardH}px`;
-  frontClone.style.height = `${cardH}px`;
-  backClone.style.width = `${cardW}px`;
-  backClone.style.minHeight = `${cardH}px`;
-  backClone.style.height = `${cardH}px`;
+    cardH = Math.max(CARD_MIN_HEIGHT, measureCloneHeight(frontClone), measureCloneHeight(backClone));
+  } finally {
+    document.body.removeChild(wrap);
+  }
 
-  const captureOpts = {
-    scale: 5,
-    useCORS: true,
-    allowTaint: true,
-    backgroundColor: '#FFFFFF',
-    logging: false,
-    scrollX: 0,
-    scrollY: 0,
-    width: cardW,
-    height: cardH,
-    windowWidth: 1200,
-    windowHeight: 3000,
-    onclone: (doc) => {
-      doc.querySelectorAll('img').forEach(img => {
-        img.crossOrigin = 'anonymous';
+  const renderSide = async (clone) => {
+    const host = document.createElement('div');
+    host.style.cssText = `position:fixed;left:-99999px;top:0;width:${CARD_BASE_WIDTH}px;height:${cardH}px;margin:0;padding:0;border:0;z-index:-999;pointer-events:none;background:#FFFFFF;box-sizing:border-box;overflow:hidden;`;
+    clone.style.width = `${CARD_BASE_WIDTH}px`;
+    clone.style.minHeight = `${cardH}px`;
+    clone.style.height = `${cardH}px`;
+    host.appendChild(clone);
+    document.body.appendChild(host);
+    try {
+      const raw = await html2canvas(clone, {
+        scale: CARD_EXPORT_SCALE,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#FFFFFF',
+        logging: false,
+        x: 0,
+        y: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width: CARD_BASE_WIDTH,
+        height: cardH,
+        windowWidth: 1200,
+        windowHeight: 3000,
+        onclone: (doc) => {
+          doc.querySelectorAll('img').forEach(img => {
+            img.crossOrigin = 'anonymous';
+          });
+        }
       });
+      const targetW = CARD_BASE_WIDTH * CARD_EXPORT_SCALE;
+      const targetH = cardH * CARD_EXPORT_SCALE;
+      if (raw.width === targetW && raw.height === targetH) return raw;
+      const normalized = document.createElement('canvas');
+      normalized.width = targetW;
+      normalized.height = targetH;
+      const ctx = normalized.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(raw, 0, 0, targetW, targetH);
+      return normalized;
+    } finally {
+      document.body.removeChild(host);
     }
   };
 
-  const [frontCanvas, backCanvas] = await Promise.all([
-    html2canvas(frontClone, captureOpts),
-    html2canvas(backClone, captureOpts),
-  ]);
-  document.body.removeChild(wrap);
+  const frontCanvas = await renderSide(frontClone);
+  const backCanvas = await renderSide(backClone);
 
   const combined = document.createElement('canvas');
   const gap = 100;
