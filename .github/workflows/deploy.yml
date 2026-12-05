@@ -35,8 +35,12 @@ jobs:
           VITE_ADMIN_EMAIL: ${{ secrets.VITE_ADMIN_EMAIL }}
           VITE_SITE_URL: ${{ secrets.VITE_SITE_URL }}
 
-      - name: Bypass SPA Routing (404.html workaround)
-        run: cp dist/index.html dist/404.html
+      - name: Bypass SPA Routing (static route entry points + 404.html fallback)
+        run: |
+          cp dist/index.html dist/404.html
+          for route in about services gallery register contact privacy login signup profile; do
+            cp dist/index.html "dist/${route}.html"
+          done
 
       - name: Add CNAME for Custom Domain
         run: echo "thennindiaweldingthozhilaalargalnalasangam.org" > dist/CNAME
