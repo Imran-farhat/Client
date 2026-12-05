@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import SEO from '../components/SEO';
 import PageLoader from '../components/PageLoader';
-import { ORG_PHONE } from '../config/constants';
+import { ORG_PHONES, ORG_PHONE } from '../config/constants';
 
 const info = [
   { title: 'Phone', value: ORG_PHONE },
@@ -53,7 +53,7 @@ function Contact() {
     <>
       <SEO
         title="தொடர்பு கொள்ள / Contact"
-        description="தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கத்தை தொடர்பு கொள்ள - South India Welding Workers Welfare Association Contact Info"
+        description={`தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கத்தை தொடர்பு கொள்ள - Contact / WhatsApp: ${ORG_PHONE}`}
         url="/contact"
       />
       <section className="bg-secondary px-6 py-16 text-primary md:px-10">
@@ -111,7 +111,20 @@ function Contact() {
                   {info.map((item) => (
                     <div key={item.title} className="rounded-3xl border border-[var(--border)] bg-secondary p-5">
                       <p className="text-sm uppercase tracking-[0.3em] text-muted">{item.title}</p>
-                      <p className="mt-2 text-lg text-primary">{item.value}</p>
+                      {item.title === 'Phone' ? (
+                        <p className="mt-2 text-lg text-primary">
+                          {ORG_PHONES.map((phone, i) => (
+                            <span key={phone}>
+                              {i > 0 && ', '}
+                              <a href={`tel:${phone.replace(/\s+/g, '')}`} className="hover:text-amber transition">
+                                {phone}
+                              </a>
+                            </span>
+                          ))}
+                        </p>
+                      ) : (
+                        <p className="mt-2 text-lg text-primary">{item.value}</p>
+                      )}
                     </div>
                   ))}
                 </div>

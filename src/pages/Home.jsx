@@ -7,6 +7,7 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import { supabase } from '../supabase/client';
 import { getSWRCache, setSWRCache } from '../utils/cache';
 import SEO from '../components/SEO';
+import { ORG_PHONE } from '../config/constants';
 
 const HOME_COUNT_CACHE_KEY = 'home_approved_member_count';
 
@@ -83,7 +84,7 @@ function Home() {
     <>
       <SEO
         title="முகப்பு / Home"
-        description="தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம் - South India Welding Workers Welfare Association"
+        description={`தென்னிந்திய வெல்டிங் தொழிலாளர்கள் நலச்சங்கம் - Thennindia Welding Thozhilaalargal Nala Sangam. Membership & ID card inquiries: ${ORG_PHONE}`}
         url="/"
       />
       <section className="relative overflow-hidden bg-hero px-6 py-16 md:px-10">
