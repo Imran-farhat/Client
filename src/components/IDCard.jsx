@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import balajiSign from '../assets/balaji_clean.png';
 import idhreesSign from '../assets/idhrees_clean.png';
+import { ORG_PHONE } from '../config/constants';
 
 const CARD_BASE_WIDTH = 320;
 const CARD_MIN_HEIGHT = 480;
@@ -509,7 +510,7 @@ function CardBack({ member, syncedHeight, innerRef }) {
             color: '#000000',
             lineHeight: '1.25'
           }}>
-            +91 98411 40291, +91 86085 08342
+            {ORG_PHONE}
           </div>
         </div>
 

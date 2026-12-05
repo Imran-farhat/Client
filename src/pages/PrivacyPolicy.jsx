@@ -1,3 +1,5 @@
+import { ORG_PHONE } from '../config/constants';
+
 const PrivacyPolicy = () => (
   <div style={{
     maxWidth: '800px',
@@ -70,7 +72,7 @@ const PrivacyPolicy = () => (
         
         For privacy related queries:
         Email: thenindiawelding@gmail.com
-        Phone: +91 98765 43210
+        Phone: ${ORG_PHONE}
         Address: 133/34, 1A, 1A பெங்களூர் ஹைவே,
         சென்னை – 600124, தமிழ்நாடு.`
       }
