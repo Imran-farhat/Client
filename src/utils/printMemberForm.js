@@ -2,6 +2,10 @@ import { SITE_URL } from '../config/constants'
 
 export const printMemberForm = (member) => {
   const printWindow = window.open('', '_blank')
+  if (!printWindow) {
+    alert('Please allow pop-ups in your browser to download or print the form.')
+    return
+  }
 
   const logoSrc = `${window.location.origin}/logo.png`
 

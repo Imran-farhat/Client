@@ -7,6 +7,7 @@ import { supabase } from '../supabase/client';
 import { useAuth } from '../context/AuthContext';
 import { generateMemberId, DISTRICT_LIST, TAMIL_NADU_DISTRICTS } from '../utils/memberIdUtils';
 import { uploadToCloudinary } from '../utils/cloudinary';
+import { downloadCanvasAsPng, inlineCloneImages } from '../utils/safeExport';
 
 const getPhotoSrc = (member) =>
   member?.photoPreview ||
@@ -706,44 +707,45 @@ ${isUpdate ? 'MEMBER APPLICATION CORRECTED & RE-SUBMITTED' : 'NEW MEMBER REGISTR
   const downloadForm = async () => {
     const element = document.getElementById('printable-form');
     if (!element) return;
-    element.style.transform = 'none';
-    element.style.backdropFilter = 'none';
-    element.style.webkitBackdropFilter = 'none';
+    const clone = element.cloneNode(true);
+    const wrap = document.createElement('div');
+    wrap.style.cssText = `
+      position:fixed;
+      left:-99999px;
+      top:0;
+      width:${element.offsetWidth || 800}px;
+      z-index:-999;
+      pointer-events:none;
+      background:#FFFFFF;
+    `;
+    clone.style.transform = 'none';
+    clone.style.backdropFilter = 'none';
+    clone.style.webkitBackdropFilter = 'none';
+    clone.style.boxShadow = 'none';
+    clone.style.borderRadius = '0';
+    clone.querySelectorAll('*').forEach(el => {
+      el.style.webkitPrintColorAdjust = 'exact';
+    });
+    wrap.appendChild(clone);
+    document.body.appendChild(wrap);
     try {
-      const canvas = await html2canvas(element, {
+      await document.fonts?.ready;
+      await inlineCloneImages(clone);
+      const canvas = await html2canvas(clone, {
         scale: 2,
         useCORS: true,
-        allowTaint: true,
+        allowTaint: false,
         backgroundColor: '#FFFFFF',
         logging: false,
-        imageTimeout: 0,
-        onclone: (clonedDoc) => {
-          const clonedEl = clonedDoc.getElementById('printable-form');
-          if (clonedEl) {
-            clonedEl.style.transform = 'none';
-            clonedEl.style.backdropFilter = 'none';
-            clonedEl.style.webkitBackdropFilter = 'none';
-            clonedEl.style.boxShadow = 'none';
-            clonedEl.style.borderRadius = '0';
-            const allText = clonedEl.querySelectorAll('*');
-            allText.forEach(el => {
-              el.style.webkitPrintColorAdjust = 'exact';
-            });
-          }
-        },
+        imageTimeout: 15000,
       });
-      const link = document.createElement('a');
-      link.download = `TIWTN_${form.fullName.replace(/\s+/g, '_')}_Form.png`;
-      link.href = canvas.toDataURL('image/png', 1.0);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await downloadCanvasAsPng(canvas, `TIWTN_${(form.fullName || 'Member').replace(/\s+/g, '_')}_Form.png`);
     } catch (e) {
       console.error('Form download failed', e);
+      alert('Download failed. Please try again.');
+    } finally {
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
     }
-    element.style.transform = '';
-    element.style.backdropFilter = '';
-    element.style.webkitBackdropFilter = '';
   };
 
   const errorBorder = (field) => {

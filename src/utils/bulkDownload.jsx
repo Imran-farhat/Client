@@ -3,57 +3,18 @@ import { saveAs } from 'file-saver';
 import { createRoot } from 'react-dom/client';
 import html2canvas from 'html2canvas';
 import IDCard from '../components/IDCard';
-
-// Helper to pre-process photos (cover crop) exactly like IDCard.jsx does
-const replacePhotosWithCanvas = async (container, scale = 5) => {
-  const photoImgs = container.querySelectorAll('img[data-member-photo="true"]');
-  await Promise.all(Array.from(photoImgs).map(img => new Promise((resolve) => {
-    const logicalW = 70;
-    const logicalH = 84;
-    const canvasW = logicalW * scale;
-    const canvasH = logicalH * scale;
-    const source = new Image();
-    source.crossOrigin = 'anonymous';
-    source.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = canvasW;
-      c.height = canvasH;
-      c.style.width = logicalW + 'px';
-      c.style.height = logicalH + 'px';
-      c.style.border = img.style.border;
-      c.style.borderRadius = img.style.borderRadius;
-      c.style.display = 'block';
-      const ctx = c.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      const imgRatio = source.naturalWidth / source.naturalHeight;
-      const boxRatio = logicalW / logicalH;
-      let sw, sh, sx, sy;
-      if (imgRatio > boxRatio) {
-        sh = source.naturalHeight;
-        sw = sh * boxRatio;
-        sx = (source.naturalWidth - sw) / 2;
-        sy = 0;
-      } else {
-        sw = source.naturalWidth;
-        sh = sw / boxRatio;
-        sx = 0;
-        sy = 0;
-      }
-      ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
-      img.parentNode.replaceChild(c, img);
-      resolve();
-    };
-    source.onerror = () => resolve();
-    source.src = img.src;
-  })));
-};
+import {
+  canvasToPngBlob,
+  inlineCloneImages,
+  replaceMemberPhotosWithCanvas,
+  sanitizeFilename,
+} from './safeExport';
 
 const CARD_BASE_WIDTH = 320;
 const CARD_MIN_HEIGHT = 480;
 const CARD_EXPORT_SCALE = 5;
 
-const captureIDCard = async (frontEl, backEl) => {
+const captureIDCard = async (frontEl, backEl, cacheMap = new Map()) => {
   const wrap = document.createElement('div');
   wrap.style.cssText = `position:fixed;left:-99999px;top:0;width:${CARD_BASE_WIDTH}px;margin:0;padding:0;z-index:-999;pointer-events:none;background:#FFFFFF;`;
   document.body.appendChild(wrap);
@@ -75,7 +36,6 @@ const captureIDCard = async (frontEl, backEl) => {
     clone.querySelectorAll('img').forEach(img => {
       img.style.opacity = '1';
       img.style.visibility = 'visible';
-      img.crossOrigin = 'anonymous';
     });
     const wmImg = clone.querySelector('img[alt="watermark"]');
     if (wmImg && wmImg.parentElement) {
@@ -93,7 +53,11 @@ const captureIDCard = async (frontEl, backEl) => {
   let cardH;
   try {
     await document.fonts?.ready;
-    await replacePhotosWithCanvas(frontClone, CARD_EXPORT_SCALE);
+    await Promise.all([
+      replaceMemberPhotosWithCanvas(frontClone, CARD_EXPORT_SCALE, cacheMap),
+      inlineCloneImages(frontClone, { skipSelector: 'img[data-member-photo="true"]', cacheMap }),
+      inlineCloneImages(backClone, { cacheMap }),
+    ]);
     await Promise.all([frontClone, backClone].flatMap(c =>
       Array.from(c.querySelectorAll('img')).map((img) =>
         img.complete ? (img.decode ? img.decode().catch(() => {}) : Promise.resolve()) : new Promise((res) => { img.onload = res; img.onerror = res; })
@@ -129,7 +93,7 @@ const captureIDCard = async (frontEl, backEl) => {
       const raw = await html2canvas(clone, {
         scale: CARD_EXPORT_SCALE,
         useCORS: true,
-        allowTaint: true,
+        allowTaint: false,
         backgroundColor: '#FFFFFF',
         logging: false,
         x: 0,
@@ -140,11 +104,6 @@ const captureIDCard = async (frontEl, backEl) => {
         height: cardH,
         windowWidth: 1200,
         windowHeight: 3000,
-        onclone: (doc) => {
-          doc.querySelectorAll('img').forEach(img => {
-            img.crossOrigin = 'anonymous';
-          });
-        }
       });
       const targetW = CARD_BASE_WIDTH * CARD_EXPORT_SCALE;
       const targetH = cardH * CARD_EXPORT_SCALE;
@@ -175,9 +134,17 @@ const captureIDCard = async (frontEl, backEl) => {
   ctx.drawImage(frontCanvas, 0, 0);
   ctx.drawImage(backCanvas, frontCanvas.width + gap, 0);
 
-  return new Promise(resolve => {
-    combined.toBlob(blob => resolve(blob), 'image/png');
-  });
+  frontCanvas.width = 0;
+  frontCanvas.height = 0;
+  backCanvas.width = 0;
+  backCanvas.height = 0;
+
+  try {
+    return await canvasToPngBlob(combined);
+  } finally {
+    combined.width = 0;
+    combined.height = 0;
+  }
 };
 
 const buildFormPage = (member) => {
@@ -293,7 +260,7 @@ const toIdCardShape = (m) => m ? ({
   pledgeBranch: m.branch,
   photo_url: m.photo_url,
   photo_base64: m.photo_base64,
-  photoPreview: m.photo_base64,
+  photoPreview: m.photo_url || m.photo_base64,
   aadhar: m.aadhar,
   aadhaar: m.aadhar
 }) : null;
@@ -303,6 +270,7 @@ export const bulkDownloadMembers = async (members, onProgress) => {
 
   const zip = new JSZip();
   const idCardsFolder = zip.folder('ID_Cards');
+  const sharedImageCache = new Map();
 
   // 1. Build All-Forms HTML file
   const allPages = members.map(m => buildFormPage(m)).join('\n');
@@ -323,39 +291,45 @@ export const bulkDownloadMembers = async (members, onProgress) => {
 
   // 2. Generate ID Card PNGs via hidden React render
   const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;';
+  container.style.cssText = 'position:fixed;left:-99999px;top:0;width:720px;pointer-events:none;';
   document.body.appendChild(container);
   const root = createRoot(container);
 
-  for (let i = 0; i < members.length; i++) {
-    const member = members[i];
-    onProgress(i + 1, members.length);
+  try {
+    for (let i = 0; i < members.length; i++) {
+      const member = members[i];
+      onProgress?.(i + 1, members.length);
 
-    // Render IDCard component for this member
-    await new Promise(resolve => {
       root.render(<IDCard member={toIdCardShape(member)} showReset={false} />);
-      setTimeout(resolve, 700);
-    });
+      let frontEl = null;
+      let backEl = null;
+      for (let t = 0; t < 30; t++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        frontEl = container.querySelector('#id-card-front');
+        backEl = container.querySelector('#id-card-back');
+        if (frontEl && backEl && t >= 4) break;
+      }
 
-    const frontEl = container.querySelector('#id-card-front');
-    const backEl = container.querySelector('#id-card-back');
-
-    if (frontEl && backEl) {
-      try {
-        const blob = await captureIDCard(frontEl, backEl);
-        idCardsFolder.file(member.member_id + '_' + member.full_name + '.png', blob);
-      } catch (err) {
-        console.error('Failed to capture ID card for ' + member.member_id, err);
+      if (frontEl && backEl) {
+        try {
+          const blob = await captureIDCard(frontEl, backEl, sharedImageCache);
+          if (blob) {
+            const safeId = sanitizeFilename(member.member_id, `MEMBER_${i + 1}`);
+            const safeName = sanitizeFilename(member.full_name, 'Member');
+            idCardsFolder.file(`${safeId}_${safeName}.png`, blob);
+          }
+        } catch (err) {
+          console.error('Failed to capture ID card for ' + member.member_id, err);
+        }
       }
     }
+
+    // 3. Compress and download ZIP
+    onProgress?.('zipping', 0);
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    saveAs(zipBlob, 'TIWTN_Members_Export.zip');
+  } finally {
+    root.unmount();
+    if (container.parentNode) container.parentNode.removeChild(container);
   }
-
-  // Cleanup
-  root.unmount();
-  document.body.removeChild(container);
-
-  // 3. Compress and download ZIP
-  onProgress('zipping', 0);
-  const zipBlob = await zip.generateAsync({ type: 'blob' });
-  saveAs(zipBlob, 'TIWTN_Members_Export.zip');
 };

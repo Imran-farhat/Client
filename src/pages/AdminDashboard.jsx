@@ -7,6 +7,7 @@ import ImageCropperModal from '../components/ImageCropperModal';
 import { generateMemberId, DISTRICT_LIST, TAMIL_NADU_DISTRICTS } from '../utils/memberIdUtils';
 import { printMemberForm } from '../utils/printMemberForm';
 import { bulkDownloadMembers } from '../utils/bulkDownload.jsx';
+import { saveAs } from 'file-saver';
 import PageLoader from '../components/PageLoader';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { uploadToCloudinary, deleteOldStoragePhoto } from '../utils/cloudinary';
@@ -1343,9 +1344,9 @@ function AdminDashboard() {
     const rows = members.map(m => [m.member_id, m.full_name, m.posting, m.dob, m.blood_group, m.mobile, m.aadhar, m.district, m.address, m.nominee_name, m.branch, m.join_date, new Date(m.registered_at).toLocaleDateString('en-IN')]);
     const csv = [headers, ...rows].map(r => r.map(v => `"${v || ''}"`).join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `TIWTN_Members_${Date.now()}.csv`; a.click();
+    saveAs(blob, `TIWTN_Members_${Date.now()}.csv`);
   };
-  const toIdCardShape = (m) => m ? ({ memberId: m.member_id, fullName: m.full_name, posting: m.posting, dob: m.dob, bloodGroup: m.blood_group, mobile: m.mobile, district: m.district, address: m.address, nomineeName: m.nominee_name, joinDate: m.join_date, pledgeDistrict: m.district, pledgeBranch: m.branch, photo_url: m.photo_url, photo_base64: m.photo_base64, photoPreview: m.photo_base64, aadhar: m.aadhar, aadhaar: m.aadhar }) : null;
+  const toIdCardShape = (m) => m ? ({ memberId: m.member_id, fullName: m.full_name, posting: m.posting, dob: m.dob, bloodGroup: m.blood_group, mobile: m.mobile, district: m.district, address: m.address, nomineeName: m.nominee_name, joinDate: m.join_date, pledgeDistrict: m.district, pledgeBranch: m.branch, photo_url: m.photo_url, photo_base64: m.photo_base64, photoPreview: m.photo_url || m.photo_base64, aadhar: m.aadhar, aadhaar: m.aadhar }) : null;
 
   // ── Photo Cropper Handlers ────────────────────────────────────
   const openCropper = ({ imageSrc, member = null, target = 'direct', title = null }) => {
@@ -2957,12 +2958,22 @@ NEW MEMBER REGISTRATION DETAILS
 
                 <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
                   <button onClick={async () => {
+                    if (!members || members.length === 0) {
+                      alert('No members loaded to download yet.');
+                      return;
+                    }
                     setDownloadingZip(true);
                     setDownloadProgress({ current: 0, total: members.length });
-                    await bulkDownloadMembers(members, (current, total) => {
-                      setDownloadProgress({ current, total });
-                    });
-                    setDownloadingZip(false);
+                    try {
+                      await bulkDownloadMembers(members, (current, total) => {
+                        setDownloadProgress({ current, total });
+                      });
+                    } catch (err) {
+                      console.error('Bulk download failed:', err);
+                      alert('Download failed. Please try again.');
+                    } finally {
+                      setDownloadingZip(false);
+                    }
                   }} className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/20 transition">
                     <span>🗂️</span> Download All (ZIP)
                   </button>
@@ -3854,7 +3865,7 @@ NEW MEMBER REGISTRATION DETAILS
       {/* ── VIEW MODAL ── */}
       {selectedMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-md">
-          <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col md:flex-row overflow-hidden max-h-[92vh]">
+          <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden max-h-[92vh]">
             <button
               onClick={() => setSelectedMember(null)}
               className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 z-20 text-xs font-bold transition"
@@ -3863,7 +3874,7 @@ NEW MEMBER REGISTRATION DETAILS
             </button>
 
             {/* Left Column: Member Information */}
-            <div className="p-6 md:p-8 flex-1 overflow-y-auto">
+            <div className="p-5 md:p-8 flex-shrink-0 md:flex-1 md:overflow-y-auto">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className="font-mono text-xs font-bold text-[#003366] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg">
                   {selectedMember.member_id}
@@ -3929,8 +3940,8 @@ NEW MEMBER REGISTRATION DETAILS
             </div>
 
             {/* Right Column: ID Card Preview */}
-            <div className="p-4 md:p-6 bg-slate-50 flex items-center justify-center md:min-w-[340px] border-t md:border-t-0 md:border-l border-slate-100">
-              <div className="rounded-2xl">
+            <div className="p-4 md:p-6 bg-slate-50 flex items-start justify-center w-full md:w-[390px] md:flex-shrink-0 md:overflow-y-auto border-t md:border-t-0 md:border-l border-slate-100">
+              <div className="rounded-2xl w-full">
                 <IDCard member={toIdCardShape(selectedMember)} showReset={false} />
               </div>
             </div>

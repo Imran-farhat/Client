@@ -3,6 +3,11 @@ import html2canvas from 'html2canvas';
 import balajiSign from '../assets/balaji_clean.png';
 import idhreesSign from '../assets/idhrees_clean.png';
 import { ORG_PHONE } from '../config/constants';
+import {
+  downloadCanvasAsPng,
+  inlineCloneImages,
+  replaceMemberPhotosWithCanvas,
+} from '../utils/safeExport';
 
 const CARD_BASE_WIDTH = 320;
 const CARD_MIN_HEIGHT = 480;
@@ -548,6 +553,7 @@ function IDCard({ member, onReset, showReset = true }) {
   const [cardScale, setCardScale] = useState(1);
   const [isNarrow, setIsNarrow] = useState(false);
   const [syncedHeight, setSyncedHeight] = useState(480);
+  const [downloading, setDownloading] = useState(false);
 
   // Measure natural border-box height (including 1px top + 1px bottom border)
   const measureNaturalHeight = (el) => {
@@ -595,57 +601,9 @@ function IDCard({ member, onReset, showReset = true }) {
     };
   }, [member]);
 
-  // Pre-draws photo images as canvas elements (correct cover crop) before html2canvas
-  // scale must match the html2canvas scale option so the canvas is drawn at full resolution
-  const replacePhotosWithCanvas = async (container, scale = 4) => {
-    const photoImgs = container.querySelectorAll('img[data-member-photo="true"]');
-    await Promise.all(Array.from(photoImgs).map(img => new Promise((resolve) => {
-      // Use fixed logical sizes since we're in an off-screen div
-      const logicalW = 70;
-      const logicalH = 84;
-      const canvasW = logicalW * scale;
-      const canvasH = logicalH * scale;
-      const source = new Image();
-      source.crossOrigin = 'anonymous';
-      source.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = canvasW;
-        c.height = canvasH;
-        // Force display size to match logical layout (html2canvas reads style px)
-        c.style.width = logicalW + 'px';
-        c.style.height = logicalH + 'px';
-        c.style.border = img.style.border;
-        c.style.borderRadius = img.style.borderRadius;
-        c.style.display = 'block';
-        const ctx = c.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        // Draw cover-crop: scale to fill, align top-center (face visible)
-        const imgRatio = source.naturalWidth / source.naturalHeight;
-        const boxRatio = logicalW / logicalH;
-        let sw, sh, sx, sy;
-        if (imgRatio > boxRatio) {
-          sh = source.naturalHeight;
-          sw = sh * boxRatio;
-          sx = (source.naturalWidth - sw) / 2; // center horizontally
-          sy = 0;                               // align top
-        } else {
-          sw = source.naturalWidth;
-          sh = sw / boxRatio;
-          sx = 0;
-          sy = 0;                               // align top (face)
-        }
-        ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvasW, canvasH);
-        img.parentNode.replaceChild(c, img);
-        resolve();
-      };
-      source.onerror = () => resolve();
-      source.src = img.src;
-    })));
-  };
-
-  const prepareCardClone = (id, cloneId) => {
-    const src = document.getElementById(id);
+  const prepareCardClone = (srcEl, fallbackId, cloneId) => {
+    const src = srcEl || document.getElementById(fallbackId);
+    if (!src) throw new Error(`Missing card element: ${fallbackId}`);
     const clone = src.cloneNode(true);
     clone.id = cloneId;
     // Preserve ALL exact inline styles (borderLeft orange bar, borderRadius, borders, fonts, stamp rotation)
@@ -663,7 +621,6 @@ function IDCard({ member, onReset, showReset = true }) {
     clone.querySelectorAll('img').forEach(img => {
       img.style.opacity = '1';
       img.style.visibility = 'visible';
-      img.crossOrigin = 'anonymous';
     });
     // Restore subtle watermark opacity
     const wmImg = clone.querySelector('img[alt="watermark"]');
@@ -724,7 +681,7 @@ function IDCard({ member, onReset, showReset = true }) {
       const rawCanvas = await html2canvas(clone, {
         scale: CARD_EXPORT_SCALE,
         useCORS: true,
-        allowTaint: true,
+        allowTaint: false,
         backgroundColor: '#FFFFFF',
         logging: false,
         x: 0,
@@ -736,11 +693,6 @@ function IDCard({ member, onReset, showReset = true }) {
         windowWidth: 1200,
         windowHeight: 3000,
         imageTimeout: 15000,
-        onclone: (doc) => {
-          doc.querySelectorAll('img').forEach(img => {
-            img.crossOrigin = 'anonymous';
-          });
-        }
       });
       return normalizeCanvasDimensions(
         rawCanvas,
@@ -768,15 +720,20 @@ function IDCard({ member, onReset, showReset = true }) {
     `;
     document.body.appendChild(measureWrap);
 
-    const frontClone = prepareCardClone('id-card-front', 'id-card-front-clone');
-    const backClone = prepareCardClone('id-card-back', 'id-card-back-clone');
+    const frontClone = prepareCardClone(frontCardRef.current, 'id-card-front', 'id-card-front-clone');
+    const backClone = prepareCardClone(backCardRef.current, 'id-card-back', 'id-card-back-clone');
     measureWrap.appendChild(frontClone);
     measureWrap.appendChild(backClone);
 
     let sharedH;
     try {
-      await document.fonts.ready;
-      await replacePhotosWithCanvas(frontClone, CARD_EXPORT_SCALE);
+      await document.fonts?.ready;
+      const cacheMap = new Map();
+      await Promise.all([
+        replaceMemberPhotosWithCanvas(frontClone, CARD_EXPORT_SCALE, cacheMap),
+        inlineCloneImages(frontClone, { skipSelector: 'img[data-member-photo="true"]', cacheMap }),
+        inlineCloneImages(backClone, { cacheMap }),
+      ]);
       await Promise.all([waitForImages(frontClone), waitForImages(backClone)]);
       await new Promise(r => setTimeout(r, 50));
 
@@ -796,39 +753,59 @@ function IDCard({ member, onReset, showReset = true }) {
     return { frontCanvas, backCanvas, cardWidth: CARD_BASE_WIDTH, cardHeight: sharedH };
   };
 
-  const triggerPngDownload = (canvas, filename) => {
-    const link = document.createElement('a');
-    link.download = filename;
-    link.href = canvas.toDataURL('image/png', 1.0);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   const downloadCard = async () => {
-    const { frontCanvas } = await exportBothSidesCanvases();
-    triggerPngDownload(frontCanvas, `TIWTN_${member.fullName}_IDCard.png`);
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const { frontCanvas, backCanvas } = await exportBothSidesCanvases();
+      backCanvas.width = 0;
+      backCanvas.height = 0;
+      await downloadCanvasAsPng(frontCanvas, `TIWTN_${member.fullName || 'Member'}_IDCard.png`);
+      frontCanvas.width = 0;
+      frontCanvas.height = 0;
+    } catch (err) {
+      console.error('ID card download failed:', err);
+      alert('Download failed. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const downloadBoth = async () => {
-    const { frontCanvas, backCanvas } = await exportBothSidesCanvases();
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const { frontCanvas, backCanvas } = await exportBothSidesCanvases();
 
-    // Combine side-by-side cleanly with verified identical front/back dimensions
-    const gap = 100; // pixel gap at scale 5
-    const cw = frontCanvas.width;
-    const ch = frontCanvas.height;
+      // Combine side-by-side cleanly with verified identical front/back dimensions
+      const gap = 100; // pixel gap at scale 5
+      const cw = frontCanvas.width;
+      const ch = frontCanvas.height;
 
-    const combined = document.createElement('canvas');
-    combined.width = cw + gap + backCanvas.width;
-    combined.height = Math.max(ch, backCanvas.height);
+      const combined = document.createElement('canvas');
+      combined.width = cw + gap + backCanvas.width;
+      combined.height = Math.max(ch, backCanvas.height);
 
-    const ctx = combined.getContext('2d');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, combined.width, combined.height);
-    ctx.drawImage(frontCanvas, 0, 0);
-    ctx.drawImage(backCanvas, cw + gap, 0);
+      const ctx = combined.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, combined.width, combined.height);
+      ctx.drawImage(frontCanvas, 0, 0);
+      ctx.drawImage(backCanvas, cw + gap, 0);
 
-    triggerPngDownload(combined, `TIWTN_${member.fullName}_IDCard_BothSides.png`);
+      frontCanvas.width = 0;
+      frontCanvas.height = 0;
+      backCanvas.width = 0;
+      backCanvas.height = 0;
+
+      await downloadCanvasAsPng(combined, `TIWTN_${member.fullName || 'Member'}_IDCard_BothSides.png`);
+      combined.width = 0;
+      combined.height = 0;
+    } catch (err) {
+      console.error('ID card both-sides download failed:', err);
+      alert('Download failed. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const scaledW = Math.round(320 * cardScale);
@@ -856,10 +833,10 @@ function IDCard({ member, onReset, showReset = true }) {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' }}>
-        <button type="button" onClick={downloadCard} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: 'none', background: '#FF6B00', color: '#000000', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '210px', width: isNarrow ? '100%' : 'auto' }}>
+        <button type="button" disabled={downloading} onClick={downloadCard} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: 'none', background: '#FF6B00', color: '#000000', fontSize: '14px', fontWeight: 700, cursor: downloading ? 'wait' : 'pointer', opacity: downloading ? 0.7 : 1, minWidth: '210px', width: isNarrow ? '100%' : 'auto' }}>
           அட்டை பதிவிறக்கு / Download Front
         </button>
-        <button type="button" onClick={downloadBoth} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #FF6B00', background: '#FFFFFF', color: '#FF6B00', fontSize: '14px', fontWeight: 700, cursor: 'pointer', minWidth: '220px', width: isNarrow ? '100%' : 'auto' }}>
+        <button type="button" disabled={downloading} onClick={downloadBoth} style={{ height: '48px', padding: '0 24px', borderRadius: '12px', border: '1.5px solid #FF6B00', background: '#FFFFFF', color: '#FF6B00', fontSize: '14px', fontWeight: 700, cursor: downloading ? 'wait' : 'pointer', opacity: downloading ? 0.7 : 1, minWidth: '220px', width: isNarrow ? '100%' : 'auto' }}>
           இரு பக்கமும் பதிவிறக்கு / Download Both Sides
         </button>
         {showReset && (
